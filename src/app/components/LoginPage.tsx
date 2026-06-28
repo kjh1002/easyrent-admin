@@ -1,0 +1,187 @@
+import React, { useState } from 'react';
+import { Lock, User, AlertCircle, ShieldCheck } from 'lucide-react';
+import svgPaths from '../imports/svg-1gdbnbe3zj';
+import easyrentLogo from '../assets/brand-easyrent.png';
+import { setStoredToken } from '../api/client';
+import { adminLogin, adminVerifyOtp } from '../api/adminApi';
+
+// 화이트라벨: VITE_BRAND=easyrent 면 이지렌트, 기본은 제때.
+const BRAND = import.meta.env.VITE_BRAND as string | undefined;
+const IS_EASYRENT = BRAND === 'easyrent';
+
+interface LoginPageProps {
+  onLogin: (name: string) => void;
+}
+
+export function LoginPage({ onLogin }: LoginPageProps) {
+  const [step, setStep] = useState<'login' | 'otp'>('login');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [mfaToken, setMfaToken] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const finish = (accessToken: string, name: string) => {
+    setStoredToken(accessToken);
+    onLogin(name || '관리자');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const res = await adminLogin(username.trim(), password);
+      if (res.mfaRequired && res.mfaToken) {
+        setMfaToken(res.mfaToken);
+        setStep('otp');
+        setOtp('');
+      } else if (res.accessToken) {
+        finish(res.accessToken, res.admin?.name ?? '관리자');
+      } else {
+        setError('로그인에 실패했습니다. 다시 시도해주세요.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '로그인에 실패했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const res = await adminVerifyOtp(mfaToken, otp.trim());
+      if (res.accessToken) {
+        finish(res.accessToken, res.admin?.name ?? '관리자');
+      } else {
+        setError('인증에 실패했습니다. 다시 시도해주세요.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '인증에 실패했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        {/* 로고 */}
+        <div className="text-center mb-8">
+          {IS_EASYRENT ? (
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl mb-4 overflow-hidden bg-white border border-gray-100">
+              <img src={easyrentLogo} alt="이Z렌트" className="w-full h-full object-contain" />
+            </div>
+          ) : (
+            <div className="inline-flex items-center justify-center w-14 h-14 bg-[#335FFF] rounded-xl mb-4 relative overflow-hidden">
+              <svg className="absolute inset-0 w-full h-full" viewBox="0 0 290 290" fill="none">
+                <rect fill="#335FFF" width="290" height="290" rx="57" />
+                <path d={svgPaths.p3ad87180} fill="white" />
+              </svg>
+            </div>
+          )}
+          <h1 className="text-[22px] text-gray-900 tracking-tight">{IS_EASYRENT ? '이지렌트 Admin' : '제때'}</h1>
+          <p className="text-[13px] text-gray-400 mt-1">관리자 로그인</p>
+        </div>
+
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          {error && (
+            <div className="flex items-center gap-2 p-3 mb-4 bg-red-50 border border-red-100 rounded-lg">
+              <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" />
+              <p className="text-[13px] text-red-600">{error}</p>
+            </div>
+          )}
+
+          {step === 'login' ? (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-[13px] text-gray-600 mb-1.5">아이디</label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-300 w-4 h-4" />
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 text-[14px]"
+                    placeholder="아이디를 입력하세요"
+                    autoComplete="username"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[13px] text-gray-600 mb-1.5">비밀번호</label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-300 w-4 h-4" />
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 text-[14px]"
+                    placeholder="비밀번호를 입력하세요"
+                    autoComplete="current-password"
+                    required
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 bg-[#335FFF] text-white rounded-lg hover:bg-[#2a4fd9] transition-colors text-[14px] disabled:opacity-60"
+              >
+                {loading ? '로그인 중…' : '로그인'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <div className="flex items-center gap-2 text-[13px] text-gray-600">
+                <ShieldCheck className="w-4 h-4 text-[#335FFF]" />
+                2단계 인증 — 인증 앱의 6자리 코드를 입력하세요.
+              </div>
+              <div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 text-[18px] tracking-[0.4em] text-center font-mono"
+                  placeholder="000000"
+                  autoFocus
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading || otp.length !== 6}
+                className="w-full py-2.5 bg-[#335FFF] text-white rounded-lg hover:bg-[#2a4fd9] transition-colors text-[14px] disabled:opacity-60"
+              >
+                {loading ? '확인 중…' : '인증하기'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('login');
+                  setError('');
+                  setOtp('');
+                }}
+                className="w-full text-[12px] text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                ← 다시 로그인
+              </button>
+            </form>
+          )}
+        </div>
+
+        <p className="text-center text-[11px] text-gray-400 mt-5">
+          &copy; 2026 {IS_EASYRENT ? '이지렌트' : '제때'}. All rights reserved.
+        </p>
+      </div>
+    </div>
+  );
+}

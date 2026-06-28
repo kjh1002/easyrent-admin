@@ -1,0 +1,23 @@
+/**
+ * 어드민 SPA(figma.site 디자인) 의 데이터 소스.
+ *
+ * 원본은 정적 mock 배열이었지만 — 동일한 모양 그대로 백엔드 응답으로 채워 넣음.
+ * - `mockMembers / mockTransactions / mockContracts` 는 ESM live binding 으로 노출.
+ *   `loadAdminData()` 가 재할당하면 import 한 컴포넌트도 새 배열을 보게 됨 (Vite/esbuild 가 보장).
+ * - 페이지 컴포넌트는 그대로 두고, App.tsx 가 로그인 직후 한 번 `loadAdminData()` 호출 후 children 마운트.
+ *
+ * 백엔드 엔드포인트: GET /api/v1/admin/console/bootstrap → { members, transactions, contracts }
+ */
+import type { Member, Transaction, Contract } from '../types';
+import { fetchAdminBootstrap } from '../api/adminApi';
+
+export let mockMembers: Member[] = [];
+export let mockTransactions: Transaction[] = [];
+export let mockContracts: Contract[] = [];
+
+export async function loadAdminData(): Promise<void> {
+  const data = await fetchAdminBootstrap();
+  mockMembers = data.members;
+  mockTransactions = data.transactions;
+  mockContracts = data.contracts;
+}

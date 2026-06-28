@@ -1,0 +1,11 @@
+node_modules/
+build/
+dist/
+.env.local
+.env.*.local
+package-lock.json
+
+# build-time env는 CI에서 주입
+.env
+.env.production
+.env.*.local

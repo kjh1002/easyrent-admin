@@ -1,0 +1,305 @@
+import React, { useState } from 'react';
+import { Search, Download, CreditCard } from 'lucide-react';
+import { mockMembers, mockTransactions } from '../data/mockData';
+import type { Transaction } from '../types';
+import * as XLSX from 'xlsx';
+import { TransactionDetailModal } from './TransactionDetailModal';
+
+export function TransactionsPage() {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
+
+  const filteredTransactions = mockTransactions.filter(transaction => {
+    const member = mockMembers.find(m => m.code === transaction.memberCode);
+    
+    const matchesSearch = 
+      transaction.memberCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      member?.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      transaction.cardNumber.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesStatus = statusFilter === 'all' || transaction.status === statusFilter;
+    const matchesType = typeFilter === 'all' || transaction.type === typeFilter;
+    
+    return matchesSearch && matchesStatus && matchesType;
+  }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  const handleExport = () => {
+    const data = filteredTransactions.map(tx => {
+      const member = mockMembers.find(m => m.code === tx.memberCode);
+      return {
+        '거래일시': tx.date,
+        '회원코드': tx.memberCode,
+        '회원명': member?.name || '-',
+        '거래유형': tx.type === 'payment' ? '결제' : '환불',
+        '금액': tx.amount.toLocaleString() + '원',
+        '상태': getStatusText(tx.status),
+        '카드번호': tx.cardNumber,
+        '메모': tx.memo || ''
+      };
+    });
+
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '거래내역');
+    XLSX.writeFile(wb, `제때_거래내역_${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  const getStatusText = (status: string): string => {
+    switch (status) {
+      case 'completed': return '완료';
+      case 'pending': return '대기중';
+      case 'failed': return '실패';
+      case 'transfer_pending': return '송금대기';
+      case 'inspection_pending': return '검수대기';
+      case 'registering': return '등록중';
+      case 'unpaid': return '미결제';
+      case 'transferring': return '송금중';
+      case 'cancelled': return '취소됨';
+      case 'transfer_failed': return '송금 실패';
+      default: return status;
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'completed':
+        return <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded text-[12px]">완료</span>;
+      case 'pending':
+        return <span className="px-2 py-0.5 bg-amber-50 text-amber-600 rounded text-[12px]">대기중</span>;
+      case 'failed':
+        return <span className="px-2 py-0.5 bg-red-50 text-red-600 rounded text-[12px]">실패</span>;
+      case 'transfer_pending':
+        return <span className="px-2 py-0.5 bg-sky-50 text-sky-600 rounded text-[12px]">송금대기</span>;
+      case 'inspection_pending':
+        return <span className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded text-[12px]">검수대기</span>;
+      case 'registering':
+        return <span className="px-2 py-0.5 bg-violet-50 text-violet-600 rounded text-[12px]">등록중</span>;
+      case 'unpaid':
+        return <span className="px-2 py-0.5 bg-red-50 text-red-600 rounded text-[12px]">미결제</span>;
+      case 'transferring':
+        return <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded text-[12px]">송금중</span>;
+      case 'cancelled':
+        return <span className="px-2 py-0.5 bg-gray-100 text-gray-500 rounded text-[12px]">취소됨</span>;
+      case 'transfer_failed':
+        return <span className="px-2 py-0.5 bg-rose-50 text-rose-600 rounded text-[12px]">송금 실패</span>;
+      default:
+        return <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-[12px]">{status}</span>;
+    }
+  };
+
+  const totalAmount = filteredTransactions
+    .filter(tx => tx.status === 'completed')
+    .reduce((sum, tx) => sum + tx.amount, 0);
+
+  const statusTabs = [
+    { id: 'all', label: '전체' },
+    { id: 'registering', label: '등록중' },
+    { id: 'unpaid', label: '미결제' },
+    { id: 'inspection_pending', label: '검수대기' },
+    { id: 'transfer_pending', label: '송금대기' },
+    { id: 'transferring', label: '송금중' },
+    { id: 'completed', label: '완료' },
+    { id: 'pending', label: '대기중' },
+    { id: 'failed', label: '실패' },
+    { id: 'cancelled', label: '취소됨' },
+    { id: 'transfer_failed', label: '송금 실패' },
+  ];
+
+  const typeTabs = [
+    { id: 'all', label: '전체' },
+    { id: 'payment', label: '결제' },
+    { id: 'refund', label: '환불' },
+  ];
+
+  return (
+    <div className="p-6 lg:p-8 max-w-[1480px] mx-auto space-y-5">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[22px] text-gray-900 tracking-[-0.3px]">거래 내역</h1>
+          <p className="text-[13px] text-gray-400 mt-1">모든 결제 및 환불 내역을 실시간으로 확인하세요.</p>
+        </div>
+      </div>
+
+      {/* 요약 */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white rounded-xl border border-gray-200/80 p-5">
+          <p className="text-[12px] text-gray-400 mb-1">총 거래 건수</p>
+          <p className="text-[24px] text-gray-900 tracking-tight">{filteredTransactions.length}<span className="text-[14px] text-gray-400 ml-0.5">건</span></p>
+        </div>
+        <div className="bg-white rounded-xl border border-gray-200/80 p-5">
+          <p className="text-[12px] text-gray-400 mb-1">완료된 거래 금액</p>
+          <p className="text-[24px] text-blue-600 tracking-tight">{totalAmount.toLocaleString()}<span className="text-[14px] text-gray-400 ml-0.5">원</span></p>
+        </div>
+        <div className="bg-white rounded-xl border border-gray-200/80 p-5">
+          <p className="text-[12px] text-gray-400 mb-1">대기중인 거래</p>
+          <p className="text-[24px] text-amber-600 tracking-tight">
+            {filteredTransactions.filter(tx => tx.status === 'pending').length}<span className="text-[14px] text-gray-400 ml-0.5">건</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200/80 flex flex-col">
+        {/* 필터 */}
+        <div className="px-5 py-4 bg-gray-100 border-b border-gray-200 space-y-3">
+          {/* 검색 + 엑셀 */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 max-w-72">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-300 w-4 h-4" />
+              <input
+                type="text"
+                placeholder="카드번호, 회원명 검색"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 transition-colors text-[13px]"
+              />
+            </div>
+            <button
+              onClick={handleExport}
+              className="flex items-center gap-1.5 px-3 py-2 bg-[#217346] text-white rounded-lg hover:bg-[#1a5c38] transition-colors text-[13px] whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              엑셀
+            </button>
+          </div>
+
+          {/* 상태 필터 */}
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-gray-400 uppercase tracking-wider shrink-0">상태</span>
+            <div className="w-px h-4 bg-gray-300 shrink-0" />
+            <div className="overflow-x-auto">
+              <div className="flex items-center gap-1 min-w-max">
+                {statusTabs.map((tab) => {
+                  const isActive = statusFilter === tab.id;
+                  // 뱃지 수는 현재 켜진 유형 필터를 반영 — 클릭 시 실제 보이는 행 수와 일치.
+                  const count = mockTransactions.filter(t =>
+                    (tab.id === 'all' || t.status === tab.id) &&
+                    (typeFilter === 'all' || t.type === typeFilter)
+                  ).length;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setStatusFilter(tab.id)}
+                      className={`px-3 py-1.5 rounded-md text-[13px] transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+                        isActive ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-200'
+                      }`}
+                    >
+                      {tab.label}
+                      <span className={`text-[11px] ${isActive ? 'text-gray-300' : 'text-gray-400'}`}>{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* 유형 필터 */}
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-gray-400 uppercase tracking-wider shrink-0">유형</span>
+            <div className="w-px h-4 bg-gray-300 shrink-0" />
+            <div className="flex items-center gap-1">
+              {typeTabs.map((tab) => {
+                const isActive = typeFilter === tab.id;
+                // 뱃지 수는 현재 켜진 상태 필터를 반영 — 클릭 시 실제 보이는 행 수와 일치.
+                const count = mockTransactions.filter(t =>
+                  (tab.id === 'all' || t.type === tab.id) &&
+                  (statusFilter === 'all' || t.status === statusFilter)
+                ).length;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setTypeFilter(tab.id)}
+                    className={`px-3 py-1.5 rounded-md text-[13px] transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+                      isActive ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-200'
+                    }`}
+                  >
+                    {tab.label}
+                    <span className={`text-[11px] ${isActive ? 'text-gray-300' : 'text-gray-400'}`}>{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* 거래 목록 */}
+        <div className="overflow-x-auto">
+          {filteredTransactions.length === 0 ? (
+            <div className="py-16 text-center">
+              <Search className="w-6 h-6 text-gray-300 mx-auto mb-3" />
+              <p className="text-[14px] text-gray-500">검색 결과가 없습니다</p>
+              <p className="text-[12px] text-gray-400 mt-1">다른 검색어로 시도해보세요.</p>
+            </div>
+          ) : (
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-gray-100">
+                  <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">거래 정보</th>
+                  <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">회원</th>
+                  <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">유형</th>
+                  <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">금액</th>
+                  <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">상태</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {filteredTransactions.map((transaction) => {
+                  const member = mockMembers.find(m => m.code === transaction.memberCode);
+                  return (
+                    <tr 
+                      key={transaction.id} 
+                      className="hover:bg-gray-50/50 cursor-pointer transition-colors"
+                      onClick={() => setSelectedTransaction(transaction)}
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                            transaction.type === 'payment' ? 'bg-blue-50 text-blue-500' : 'bg-violet-50 text-violet-500'
+                          }`}>
+                            <CreditCard className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="text-[13px] text-gray-900">{transaction.date}</div>
+                            <div className="text-[11px] text-gray-400 mt-0.5 font-mono">{transaction.cardNumber}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div>
+                          <div className="text-[13px] text-gray-900">{member?.name || '-'}</div>
+                          <div className="text-[11px] text-gray-400 font-mono">{transaction.memberCode}</div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {transaction.type === 'payment' ? (
+                          <span className="text-[12px] text-blue-600 bg-blue-50 px-2 py-0.5 rounded">결제</span>
+                        ) : (
+                          <span className="text-[12px] text-violet-600 bg-violet-50 px-2 py-0.5 rounded">환불</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span className={`text-[13px] ${transaction.type === 'payment' ? 'text-gray-900' : 'text-violet-600'}`}>
+                          {transaction.type === 'payment' ? '+' : '-'}{transaction.amount.toLocaleString()}원
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {getStatusBadge(transaction.status)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
+      {selectedTransaction && (
+        <TransactionDetailModal
+          transaction={selectedTransaction}
+          onClose={() => setSelectedTransaction(null)}
+        />
+      )}
+    </div>
+  );
+}

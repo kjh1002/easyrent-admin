@@ -1,0 +1,758 @@
+import React, { useState } from 'react';
+import { Search, Eye, CheckCircle, XCircle, Clock, Download, FileText, AlertCircle, Maximize2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { mockMembers, mockContracts } from '../data/mockData';
+import { approveContract, rejectContract, fetchContractFileUrl } from '../api/adminApi';
+import type { Contract, ContractStatus } from '../types';
+import * as XLSX from 'xlsx';
+import { Document, Page, pdfjs } from 'react-pdf';
+
+// pdf.js 워커 — react-pdf 가 쓰는 pdfjs 버전에 정확히 맞춰 CDN 에서 로드(번들 worker 불안정 회피).
+// 내장 뷰어 대신 캔버스 렌더 → 다운로드/인쇄 툴바·우클릭 저장 차단.
+pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+
+const PAGE_SIZE = 10;
+
+const isImageFile = (name?: string) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(name || '');
+
+// 한글(CJK) PDF 글리프가 깨지지 않도록 cMap/표준폰트 제공 (pdfjs 버전과 일치).
+const PDF_OPTIONS = {
+  cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjs.version}/cmaps/`,
+  cMapPacked: true,
+  standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjs.version}/standard_fonts/`,
+};
+
+/** 백엔드 reviewedAt 포맷("yyyy-MM-dd HH:mm:ss")과 동일하게 현재 시각 문자열 생성. */
+function nowStamp(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+export function ContractReviewPage() {
+  const [contracts, setContracts] = useState<Contract[]>(mockContracts);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<ContractStatus | 'all'>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [page, setPage] = useState(1);
+  const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  // 계약서 미리보기 — 클릭 시에만 단기 서명 URL 발급(+열람 감사 로그). 다운로드는 제공 안 함.
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const [numPages, setNumPages] = useState(0);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  React.useEffect(() => {
+    setPreviewUrl(null);
+    setPreviewError('');
+    setPreviewLoading(false);
+    setNumPages(0);
+    setPageNumber(1);
+    setFullscreen(false);
+  }, [selectedContract]);
+
+  const handlePreview = async (contractId: string) => {
+    setPreviewLoading(true);
+    setPreviewError('');
+    try {
+      const res = await fetchContractFileUrl(contractId);
+      if (res.available && res.url) setPreviewUrl(res.url);
+      else setPreviewError('연결된 계약서 파일이 없습니다.');
+    } catch (e) {
+      const reason = e instanceof Error && e.message ? e.message : '다시 시도해주세요.';
+      setPreviewError(`미리보기를 불러오지 못했습니다.\n${reason}`);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  React.useEffect(() => {
+    const handleEscKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && showModal) {
+        setShowModal(false);
+        setSelectedContract(null);
+        setRejectReason('');
+      }
+    };
+    window.addEventListener('keydown', handleEscKey);
+    return () => window.removeEventListener('keydown', handleEscKey);
+  }, [showModal]);
+
+  const filteredContracts = contracts.filter(contract => {
+    const member = mockMembers.find(m => m.code === contract.memberCode);
+
+    const matchesSearch =
+      contract.memberCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      member?.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      contract.propertyAddress.toLowerCase().includes(searchTerm.toLowerCase());
+
+    const matchesStatus = statusFilter === 'all' || contract.status === statusFilter;
+    // 제출일시 날짜부만 비교.
+    const day = (contract.submittedAt || '').slice(0, 10);
+    const matchesDate = (!dateFrom || day >= dateFrom) && (!dateTo || day <= dateTo);
+
+    return matchesSearch && matchesStatus && matchesDate;
+  }).sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+
+  React.useEffect(() => {
+    setPage(1);
+  }, [searchTerm, statusFilter, dateFrom, dateTo]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredContracts.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedContracts = filteredContracts.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
+  const handleApprove = async (contractId: string) => {
+    if (!confirm('이 계약서를 승인하시겠습니까?')) return;
+    try {
+      await approveContract(contractId);
+      setContracts(prev =>
+        prev.map(contract =>
+          contract.id === contractId
+            ? { ...contract, status: 'approved', reviewedAt: nowStamp() }
+            : contract
+        )
+      );
+      setShowModal(false);
+      setSelectedContract(null);
+    } catch (e) {
+      const reason = e instanceof Error && e.message ? e.message : '수동 검수 대상이 아닐 수 있습니다.';
+      alert(`계약 승인에 실패했습니다.\n${reason}`);
+    }
+  };
+
+  const handleReject = async (contractId: string) => {
+    if (!rejectReason.trim()) {
+      alert('반려 사유를 입력해주세요.');
+      return;
+    }
+
+    if (!confirm('이 계약서를 반려하시겠습니까?')) return;
+    try {
+      await rejectContract(contractId, rejectReason);
+      setContracts(prev =>
+        prev.map(contract =>
+          contract.id === contractId
+            ? {
+                ...contract,
+                status: 'rejected',
+                reviewedAt: nowStamp(),
+                rejectReason
+              }
+            : contract
+        )
+      );
+      setShowModal(false);
+      setSelectedContract(null);
+      setRejectReason('');
+    } catch (e) {
+      const reason = e instanceof Error && e.message ? e.message : '수동 검수 대상이 아닐 수 있습니다.';
+      alert(`계약 반려에 실패했습니다.\n${reason}`);
+    }
+  };
+
+  const handleExport = () => {
+    const data = filteredContracts.map(contract => {
+      const member = mockMembers.find(m => m.code === contract.memberCode);
+      return {
+        '제출일시': contract.submittedAt,
+        '회원코드': contract.memberCode,
+        '회원명': member?.name || '-',
+        '계약유형': getContractTypeText(contract.contractType),
+        '임대인': contract.lessorName,
+        '임차인': contract.lesseeName,
+        '월세': contract.monthlyRent.toLocaleString() + '원',
+        '관리비': contract.managementFee > 0 ? contract.managementFee.toLocaleString() + '원' : '-',
+        '주소': contract.propertyAddress,
+        '상태': getStatusText(contract.status),
+        '검수일시': contract.reviewedAt || '-',
+        '반려사유': contract.rejectReason || '-'
+      };
+    });
+
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '계약서검수내역');
+    XLSX.writeFile(wb, `제때_계약서검수_${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  const getStatusText = (status: ContractStatus): string => {
+    switch (status) {
+      case 'pending': return '검수대기';
+      case 'approved': return '승인';
+      case 'rejected': return '반려';
+    }
+  };
+
+  const getContractTypeText = (type: string): string => {
+    switch (type) {
+      case 'lease': return '임대차계약서';
+      case 'extension': return '계약연장확인서';
+      case 'business': return '사업자등록증';
+      default: return type;
+    }
+  };
+
+  const getContractTypeBadge = (type: string) => {
+    switch (type) {
+      case 'lease':
+        return <span className="text-[11px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">임대차</span>;
+      case 'extension':
+        return <span className="text-[11px] text-violet-600 bg-violet-50 px-1.5 py-0.5 rounded">계약 연장</span>;
+      case 'business':
+        return <span className="text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">사업자</span>;
+      default:
+        return <span className="text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">{type}</span>;
+    }
+  };
+
+  const getStatusBadge = (status: ContractStatus, reviewStage?: string) => {
+    switch (status) {
+      case 'pending':
+        return <span className="px-2 py-0.5 bg-amber-50 text-amber-600 rounded text-[12px]">검수대기</span>;
+      case 'approved':
+        // AI 자동 통과는 관리자 승인과 구분해 'AI 승인'으로 표시.
+        return reviewStage === 'AUTO_PASSED'
+          ? <span className="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-[12px]">AI 승인</span>
+          : <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded text-[12px]">승인</span>;
+      case 'rejected':
+        return <span className="px-2 py-0.5 bg-red-50 text-red-600 rounded text-[12px]">반려</span>;
+    }
+  };
+
+  const pendingCount = contracts.filter(c => c.status === 'pending').length;
+  const approvedCount = contracts.filter(c => c.status === 'approved').length;
+  const rejectedCount = contracts.filter(c => c.status === 'rejected').length;
+
+  const filterTabs = [
+    { id: 'all' as const, label: '전체', count: contracts.length },
+    { id: 'pending' as const, label: '검수대기', count: pendingCount },
+    { id: 'approved' as const, label: '승인', count: approvedCount },
+    { id: 'rejected' as const, label: '반려', count: rejectedCount },
+  ];
+
+  return (
+    <div className="p-6 lg:p-8 max-w-[1480px] mx-auto space-y-5">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[22px] text-gray-900 tracking-[-0.3px]">계약서 검수</h1>
+          <p className="text-[13px] text-gray-400 mt-1">회원이 제출한 임대차 계약서를 심사하고 승인합니다.</p>
+        </div>
+        {pendingCount > 0 && (
+          <span className="text-[13px] text-amber-600 bg-amber-50 px-3 py-1 rounded-md border border-amber-100">
+            대기 {pendingCount}건
+          </span>
+        )}
+      </div>
+
+      {/* 요약 */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white rounded-xl border border-gray-200/80 p-5 flex items-center justify-between">
+          <div>
+            <p className="text-[12px] text-gray-400 mb-1">검수 대기</p>
+            <p className="text-[24px] text-gray-900 tracking-tight">{pendingCount}<span className="text-[14px] text-gray-400 ml-0.5">건</span></p>
+          </div>
+          <div className="w-9 h-9 bg-amber-50 rounded-lg flex items-center justify-center text-amber-500">
+            <Clock className="w-[18px] h-[18px]" />
+          </div>
+        </div>
+        <div className="bg-white rounded-xl border border-gray-200/80 p-5 flex items-center justify-between">
+          <div>
+            <p className="text-[12px] text-gray-400 mb-1">승인 완료</p>
+            <p className="text-[24px] text-gray-900 tracking-tight">{approvedCount}<span className="text-[14px] text-gray-400 ml-0.5">건</span></p>
+          </div>
+          <div className="w-9 h-9 bg-emerald-50 rounded-lg flex items-center justify-center text-emerald-500">
+            <CheckCircle className="w-[18px] h-[18px]" />
+          </div>
+        </div>
+        <div className="bg-white rounded-xl border border-gray-200/80 p-5 flex items-center justify-between">
+          <div>
+            <p className="text-[12px] text-gray-400 mb-1">반려</p>
+            <p className="text-[24px] text-gray-900 tracking-tight">{rejectedCount}<span className="text-[14px] text-gray-400 ml-0.5">건</span></p>
+          </div>
+          <div className="w-9 h-9 bg-red-50 rounded-lg flex items-center justify-center text-red-500">
+            <XCircle className="w-[18px] h-[18px]" />
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200/80 flex flex-col">
+        {/* 필터 */}
+        <div className="px-5 py-4 bg-gray-100 border-b border-gray-200 flex flex-col md:flex-row gap-3 justify-between">
+          <div className="flex items-center gap-1">
+            {filterTabs.map((tab) => {
+              const isActive = statusFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setStatusFilter(tab.id as any)}
+                  className={`px-3 py-1.5 rounded-md text-[13px] transition-colors flex items-center gap-1.5 ${
+                    isActive
+                      ? 'bg-gray-900 text-white'
+                      : 'text-gray-500 hover:bg-gray-100'
+                  }`}
+                >
+                  {tab.label}
+                  <span className={`text-[11px] ${isActive ? 'text-gray-300' : 'text-gray-400'}`}>
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+            <div className="flex items-center gap-1 text-[13px]">
+              <input
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="px-2.5 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 transition-colors text-gray-700"
+              />
+              <span className="text-gray-400">~</span>
+              <input
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="px-2.5 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 transition-colors text-gray-700"
+              />
+              {(dateFrom || dateTo) && (
+                <button
+                  onClick={() => { setDateFrom(''); setDateTo(''); }}
+                  className="px-2 py-2 text-gray-400 hover:text-gray-600 transition-colors text-[12px] whitespace-nowrap"
+                >
+                  초기화
+                </button>
+              )}
+            </div>
+            <div className="relative flex-1 md:w-72">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-300 w-4 h-4" />
+              <input
+                type="text"
+                placeholder="회원, 주소 검색"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 transition-colors text-[13px]"
+              />
+            </div>
+            <button
+              onClick={handleExport}
+              className="flex items-center gap-1.5 px-3 py-2 bg-[#217346] text-white rounded-lg hover:bg-[#1a5c38] transition-colors text-[13px] whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              엑셀
+            </button>
+          </div>
+        </div>
+
+        {/* 목록 */}
+        <div className="overflow-x-auto">
+          {filteredContracts.length === 0 ? (
+            <div className="py-16 text-center">
+              <Search className="w-6 h-6 text-gray-300 mx-auto mb-3" />
+              <p className="text-[14px] text-gray-500">검색 결과가 없습니다</p>
+              <p className="text-[12px] text-gray-400 mt-1">다른 검색어로 시도해보세요.</p>
+            </div>
+          ) : (
+            <table className="w-full min-w-[1100px]">
+              <thead>
+                <tr className="border-b border-gray-100">
+                  <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider w-[160px]">제출 정보</th>
+                  <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider w-[130px]">회원</th>
+                  <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">계약 정보</th>
+                  <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider w-[160px]">금액</th>
+                  <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider w-[120px]">상태</th>
+                  <th className="px-5 py-3 text-center text-[11px] text-gray-400 uppercase tracking-wider w-[80px]">관리</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {pagedContracts.map((contract) => {
+                  const member = mockMembers.find(m => m.code === contract.memberCode);
+                  return (
+                    <tr key={contract.id} className="hover:bg-gray-50/50 transition-colors">
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        <div>
+                          <div className="text-[13px] text-gray-900">{contract.submittedAt.split(' ')[0]}</div>
+                          <div className="mt-1">{getContractTypeBadge(contract.contractType)}</div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-[11px] text-gray-500">
+                            {member?.name?.charAt(0) || '-'}
+                          </div>
+                          <div>
+                            <div className="text-[13px] text-gray-900">{member?.name || '-'}</div>
+                            <div className="text-[11px] text-gray-400 font-mono">{contract.memberCode}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="max-w-md">
+                          <div className="text-[13px] text-gray-900 truncate" title={contract.propertyAddress}>
+                            {contract.propertyAddress}
+                          </div>
+                          <div className="text-[11px] text-gray-400 mt-1 flex items-center gap-2">
+                            <span>임대인 {contract.lessorName}</span>
+                            <span className="text-gray-300">|</span>
+                            <span>임차인 {contract.lesseeName}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        <div className="text-[13px] text-gray-900">
+                          {contract.managementFee > 0 ? (
+                            <div className="space-y-0.5">
+                              <div className="flex items-center justify-between gap-2 w-28">
+                                <span className="text-gray-400 text-[11px]">월세</span>
+                                <span>{contract.monthlyRent.toLocaleString()}</span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 w-28">
+                                <span className="text-gray-400 text-[11px]">관리비</span>
+                                <span className="text-gray-500">{contract.managementFee.toLocaleString()}</span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between gap-2 w-28">
+                              <span className="text-gray-400 text-[11px]">월세</span>
+                              <span>{contract.monthlyRent.toLocaleString()}</span>
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        <div>
+                          {getStatusBadge(contract.status, contract.reviewStage)}
+                          {contract.reviewedAt && (
+                            <div className="text-[10px] text-gray-400 mt-1">
+                              {contract.reviewedAt.split(' ')[0]} 처리
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 text-center whitespace-nowrap">
+                        <button
+                          onClick={() => {
+                            setSelectedContract(contract);
+                            setShowModal(true);
+                          }}
+                          className="inline-flex items-center justify-center w-7 h-7 rounded-md text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* 페이지네이션 */}
+        {filteredContracts.length > 0 && (
+          <div className="flex items-center justify-between px-5 py-3 border-t border-gray-100">
+            <span className="text-[12px] text-gray-400">
+              총 {filteredContracts.length}건 중 {(currentPage - 1) * PAGE_SIZE + 1}–
+              {Math.min(currentPage * PAGE_SIZE, filteredContracts.length)}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                disabled={currentPage <= 1}
+                className="px-2.5 py-1 text-[12px] text-gray-600 border border-gray-200 rounded-md hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                이전
+              </button>
+              <span className="text-[12px] text-gray-500 px-2">{currentPage} / {totalPages}</span>
+              <button
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages}
+                className="px-2.5 py-1 text-[12px] text-gray-600 border border-gray-200 rounded-md hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                다음
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 상세 모달 */}
+      {showModal && selectedContract && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+          <div className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm" onClick={() => setShowModal(false)} />
+          <style>{`
+            .hide-scrollbar::-webkit-scrollbar { display: none; }
+            .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+          `}</style>
+          <div className="bg-white rounded-xl max-w-5xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-xl z-10">
+            {/* 모달 헤더 */}
+            <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between flex-shrink-0">
+              <div>
+                <h2 className="text-[17px] text-gray-900">계약서 상세 정보</h2>
+                <p className="text-[12px] text-gray-400 mt-0.5">제출된 계약서 정보를 검토해주세요.</p>
+              </div>
+              <button
+                onClick={() => {
+                  setShowModal(false);
+                  setSelectedContract(null);
+                  setRejectReason('');
+                }}
+                className="text-gray-400 hover:text-gray-600 transition-colors p-1.5 hover:bg-gray-100 rounded-md"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* 모달 본문 */}
+            <div className="overflow-y-auto flex-1 hide-scrollbar bg-gray-50/50">
+              <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* 좌측: 첨부 파일 */}
+                <div className="flex flex-col h-full">
+                  <h3 className="text-[13px] text-gray-900 mb-3 flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-blue-500" />
+                    첨부 파일
+                  </h3>
+                  <div className="flex-1 bg-gray-100 rounded-lg border border-gray-200 overflow-hidden min-h-[280px] flex flex-col">
+                    {previewUrl ? (
+                      <>
+                        {/* pdf.js 캔버스 렌더 — 내장 뷰어/툴바 없음, 우클릭·텍스트선택 차단 (PII 보호) */}
+                        <div
+                          className="flex-1 overflow-auto bg-gray-100 flex justify-center p-2 select-none"
+                          onContextMenu={(e) => e.preventDefault()}
+                        >
+                          {isImageFile(selectedContract.fileName) ? (
+                            <img
+                              src={previewUrl}
+                              alt="계약서"
+                              draggable={false}
+                              className="max-w-full h-auto select-none pointer-events-none"
+                            />
+                          ) : (
+                            <Document options={PDF_OPTIONS}
+                              file={previewUrl}
+                              onLoadSuccess={({ numPages }) => setNumPages(numPages)}
+                              loading={<p className="text-[12px] text-gray-400 p-6">불러오는 중…</p>}
+                              error={<p className="text-[12px] text-red-500 p-6">미리보기를 불러오지 못했습니다.</p>}
+                            >
+                              <Page
+                                pageNumber={pageNumber}
+                                width={440}
+                                renderTextLayer={false}
+                                renderAnnotationLayer={false}
+                              />
+                            </Document>
+                          )}
+                        </div>
+                        <div className="px-3 py-2 text-[11px] text-gray-400 border-t border-gray-200 bg-white flex items-center justify-between gap-2">
+                          <span className="truncate">{selectedContract.fileName}</span>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            {!isImageFile(selectedContract.fileName) && numPages > 1 && (
+                              <span className="flex items-center gap-1 text-gray-500">
+                                <button
+                                  onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
+                                  disabled={pageNumber <= 1}
+                                  className="p-0.5 disabled:opacity-30"
+                                >
+                                  <ChevronLeft className="w-3.5 h-3.5" />
+                                </button>
+                                {pageNumber}/{numPages}
+                                <button
+                                  onClick={() => setPageNumber((p) => Math.min(numPages, p + 1))}
+                                  disabled={pageNumber >= numPages}
+                                  className="p-0.5 disabled:opacity-30"
+                                >
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                </button>
+                              </span>
+                            )}
+                            <button
+                              onClick={() => setFullscreen(true)}
+                              className="flex items-center gap-1 text-gray-600 hover:text-gray-900"
+                            >
+                              <Maximize2 className="w-3.5 h-3.5" /> 크게 보기
+                            </button>
+                            <span>5분 후 만료 · 다운로드 불가</span>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex-1 flex flex-col items-center justify-center p-10 text-center border border-dashed border-gray-200 rounded-lg">
+                        <div className="w-14 h-14 bg-white rounded-lg flex items-center justify-center mb-3 border border-gray-200">
+                          <FileText className="w-6 h-6 text-blue-500" />
+                        </div>
+                        <p className="text-[13px] text-gray-700 mb-0.5">{selectedContract.fileName}</p>
+                        <p className="text-[11px] text-gray-400">계약서에는 임대인·임차인 개인정보가 포함됩니다.</p>
+                        <p className="text-[11px] text-gray-400 mb-5">열람 기록이 남으며, 다운로드는 제공되지 않습니다.</p>
+                        {previewError && (
+                          <p className="text-[12px] text-red-500 mb-3 whitespace-pre-line">{previewError}</p>
+                        )}
+                        <button
+                          onClick={() => handlePreview(selectedContract.id)}
+                          disabled={previewLoading}
+                          className="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors text-[13px] flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          {previewLoading ? '불러오는 중…' : '계약서 미리보기'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* 우측: 계약 정보 */}
+                <div>
+                  <h3 className="text-[13px] text-gray-900 mb-3 flex items-center gap-1.5">
+                    <CheckCircle className="w-4 h-4 text-blue-500" />
+                    상세 정보
+                  </h3>
+                  <div className="bg-white rounded-lg border border-gray-200 p-5 space-y-5">
+                    <div className="grid grid-cols-2 gap-5">
+                      <div>
+                        <label className="text-[11px] text-gray-400 uppercase tracking-wide">계약 유형</label>
+                        <p className="text-[13px] text-gray-900 mt-1">{getContractTypeText(selectedContract.contractType)}</p>
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-gray-400 uppercase tracking-wide">검수 상태</label>
+                        <div className="mt-1">{getStatusBadge(selectedContract.status, selectedContract.reviewStage)}</div>
+                      </div>
+                    </div>
+                    
+                    <div className="h-px bg-gray-100" />
+
+                    <div className="grid grid-cols-2 gap-5">
+                      <div>
+                        <label className="text-[11px] text-gray-400 uppercase tracking-wide">임대인</label>
+                        <p className="text-[13px] text-gray-900 mt-1">{selectedContract.lessorName}</p>
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-gray-400 uppercase tracking-wide">임차인</label>
+                        <p className="text-[13px] text-gray-900 mt-1">{selectedContract.lesseeName}</p>
+                      </div>
+                    </div>
+
+                    <div className="bg-gray-50 p-3 rounded-md space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="text-[12px] text-gray-500">월세</span>
+                        <span className="text-[13px] text-gray-900">{selectedContract.monthlyRent.toLocaleString()}원</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-[12px] text-gray-500">관리비</span>
+                        <span className="text-[13px] text-gray-900">{selectedContract.managementFee.toLocaleString()}원</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] text-gray-400 uppercase tracking-wide">주소</label>
+                      <p className="text-[13px] text-gray-900 mt-1 break-keep">{selectedContract.propertyAddress}</p>
+                    </div>
+                  </div>
+
+                  {selectedContract.rejectReason && (
+                    <div className="mt-3 p-3 bg-red-50 border border-red-100 rounded-lg flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <label className="block text-[12px] text-red-700 mb-0.5">반려 사유</label>
+                        <p className="text-[12px] text-red-600">{selectedContract.rejectReason}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 모달 푸터 — 검수대기(pending) 건은 승인/반려 가능 */}
+            {selectedContract.status === 'pending' ? (
+              <div className="border-t border-gray-200 p-5 flex-shrink-0">
+                <div className="flex items-center gap-1.5 mb-3 text-[12px] text-amber-600">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  {selectedContract.reviewStage === 'AUTO_FAILED'
+                    ? 'AI 자동 검수에서 보류된 건입니다. 검토 후 승인 또는 반려해주세요.'
+                    : '제출된 계약서를 검토 후 승인 또는 반려해주세요.'}
+                </div>
+                <div className="flex gap-3 items-start">
+                  <div className="flex-1">
+                    <label className="block text-[11px] text-gray-400 uppercase mb-1.5">반려 사유 입력</label>
+                    <textarea
+                      value={rejectReason}
+                      onChange={(e) => setRejectReason(e.target.value)}
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 transition-colors text-[13px] resize-none"
+                      rows={2}
+                      placeholder="반려 시 사유를 입력해주세요..."
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2 pt-5">
+                    <button
+                      onClick={() => handleApprove(selectedContract.id)}
+                      className="w-28 flex items-center justify-center gap-1.5 px-3 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors text-[13px]"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      승인
+                    </button>
+                    <button
+                      onClick={() => handleReject(selectedContract.id)}
+                      className="w-28 flex items-center justify-center gap-1.5 px-3 py-2 bg-white border border-red-200 text-red-600 rounded-lg hover:bg-red-50 transition-colors text-[13px]"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      반려
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {/* 전체화면 미리보기 (크게 보기) — pdf.js 캔버스, 내장 뷰어/다운로드/우클릭 없음 */}
+      {fullscreen && selectedContract && previewUrl && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/85 flex flex-col items-center justify-center p-6"
+          onContextMenu={(e) => e.preventDefault()}
+          onClick={() => setFullscreen(false)}
+        >
+          <div className="absolute top-4 right-4 flex items-center gap-4 text-white text-[13px]">
+            {!isImageFile(selectedContract.fileName) && numPages > 1 && (
+              <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                <button onClick={() => setPageNumber((p) => Math.max(1, p - 1))} disabled={pageNumber <= 1} className="disabled:opacity-30">
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                {pageNumber}/{numPages}
+                <button onClick={() => setPageNumber((p) => Math.min(numPages, p + 1))} disabled={pageNumber >= numPages} className="disabled:opacity-30">
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </span>
+            )}
+            <button onClick={() => setFullscreen(false)} className="flex items-center gap-1 hover:text-gray-300">
+              <XCircle className="w-5 h-5" /> 닫기
+            </button>
+          </div>
+          <div className="overflow-auto max-h-[88vh] select-none" onClick={(e) => e.stopPropagation()}>
+            {isImageFile(selectedContract.fileName) ? (
+              <img src={previewUrl} alt="계약서" draggable={false} className="max-h-[88vh] w-auto select-none pointer-events-none" />
+            ) : (
+              <Document file={previewUrl} options={PDF_OPTIONS} loading={<p className="text-white p-6">불러오는 중…</p>}>
+                <Page
+                  pageNumber={pageNumber}
+                  width={Math.min(900, window.innerWidth - 120)}
+                  renderTextLayer={false}
+                  renderAnnotationLayer={false}
+                />
+              </Document>
+            )}
+          </div>
+          <p className="absolute bottom-4 text-[11px] text-gray-300">보안상 5분 후 만료 · 다운로드/인쇄 불가</p>
+        </div>
+      )}
+    </div>
+  );
+}

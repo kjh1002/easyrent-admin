@@ -1,0 +1,119 @@
+/**
+ * figma.site 디자인이 기대하는 데이터 모양 그대로 백엔드에서 가져오는 얇은 어댑터.
+ *
+ * 백엔드의 AdminFigmaController 가 변환 책임을 다 가지고 있어서 여기는 단순 fetch + 타입 단언만.
+ */
+import { api } from './client';
+import type { Member, Transaction, Contract, PageType } from '../types';
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string) || '/api/v1';
+
+export interface AdminInfo {
+  id: number;
+  username: string;
+  name: string;
+  role: string;
+  totpEnabled: boolean;
+}
+
+export interface AdminLoginResult {
+  mfaRequired: boolean;
+  mfaToken?: string;
+  accessToken?: string;
+  admin?: AdminInfo;
+}
+
+/** 백엔드 ErrorResponse 의 message 를 뽑아 throw (로그인 실패 사유 노출용). */
+async function postAdminAuth(path: string, body: unknown): Promise<AdminLoginResult> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!res.ok) {
+    throw new Error(data?.message || '요청 처리 중 오류가 발생했습니다.');
+  }
+  return data as AdminLoginResult;
+}
+
+/** 관리자 1차 로그인. 2FA 켜져 있으면 mfaRequired=true + mfaToken. */
+export function adminLogin(username: string, password: string): Promise<AdminLoginResult> {
+  return postAdminAuth('/admin/auth/login', { username, password });
+}
+
+/** 관리자 2FA OTP 검증 → accessToken 발급. */
+export function adminVerifyOtp(mfaToken: string, otp: string): Promise<AdminLoginResult> {
+  return postAdminAuth('/admin/auth/verify-otp', { mfaToken, otp });
+}
+
+export interface AdminBootstrapResponse {
+  members: Member[];
+  transactions: Transaction[];
+  contracts: Contract[];
+}
+
+export function fetchAdminBootstrap(): Promise<AdminBootstrapResponse> {
+  return api.get<AdminBootstrapResponse>('/admin/console/bootstrap');
+}
+
+/** Header 알림 벨이 기대하는 Notification 형태 (백엔드 AdminConsoleNotificationResponse 와 1:1). */
+export interface AdminNotification {
+  id: string;
+  type: 'contract' | 'transaction' | 'member' | 'system';
+  title: string;
+  description: string;
+  time: string;
+  read: boolean;
+  navigateTo: PageType;
+}
+
+/** 운영 알림 피드 — 최근 계약 검수대기 / 결제 실패 / 신규 가입. */
+export function fetchAdminNotifications(): Promise<AdminNotification[]> {
+  return api.get<AdminNotification[]>('/admin/console/notifications');
+}
+
+// ── 쓰기 액션 ─────────────────────────────────────────────────────────────
+// 백엔드 AdminConsoleController 의 figma-호환 쓰기 엔드포인트를 호출하는 얇은 어댑터.
+
+export type MemberStatusValue = 'active' | 'suspended' | 'withdrawn';
+
+/** 회원 상태 변경 (active | suspended | withdrawn). */
+export function updateMemberStatus(memberCode: string, status: MemberStatusValue): Promise<unknown> {
+  return api.patch(`/admin/console/members/${encodeURIComponent(memberCode)}/status`, { status });
+}
+
+/** 계약서 파일 미리보기용 단기(5분) 서명 URL 발급. 호출 시 백엔드에 열람 감사 로그가 남는다. */
+export interface ContractFileUrlResponse {
+  url: string | null;
+  available: boolean;
+  expiresInSeconds?: number;
+}
+
+export function fetchContractFileUrl(contractId: string): Promise<ContractFileUrlResponse> {
+  return api.get<ContractFileUrlResponse>(
+    `/admin/console/contracts/${encodeURIComponent(contractId)}/file-url`,
+  );
+}
+
+/** 계약 수동 검수 승인. 코멘트 선택. */
+export function approveContract(contractId: string, comment?: string): Promise<unknown> {
+  return api.post(
+    `/admin/console/contracts/${encodeURIComponent(contractId)}/approve`,
+    comment ? { comment } : {},
+  );
+}
+
+/** 계약 수동 검수 반려. 사유 필수. */
+export function rejectContract(contractId: string, reason: string): Promise<unknown> {
+  return api.post(`/admin/console/contracts/${encodeURIComponent(contractId)}/reject`, { reason });
+}
+
+/** 결제 강제 취소 (임대인 송금 전만 가능). 사유 선택. */
+export function cancelTransaction(transactionId: string, reason?: string): Promise<unknown> {
+  return api.post(
+    `/admin/console/transactions/${encodeURIComponent(transactionId)}/cancel`,
+    reason ? { reason } : {},
+  );
+}
