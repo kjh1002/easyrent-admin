@@ -1,0 +1,39 @@
+name: Deploy Admin-Frontend (easyrent)
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Build (easyrent 브랜드)
+        env:
+          VITE_BRAND: easyrent
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+        run: npm run build
+
+      - name: Setup SSH (LB)
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_LB_KEY }}" > ~/.ssh/lb.key
+          chmod 600 ~/.ssh/lb.key
+
+      - name: Deploy build → LB html_slp_admin
+        run: |
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/lb.key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+            build/ ubuntu@203.0.113.10:~/easyrent-lb/html_slp_admin/
+
+      - name: Cleanup
+        if: always()
+        run: rm -f ~/.ssh/lb.key
