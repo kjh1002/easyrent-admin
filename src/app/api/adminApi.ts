@@ -18,9 +18,16 @@ export interface AdminInfo {
 
 export interface AdminLoginResult {
   mfaRequired: boolean;
+  setupRequired?: boolean;
   mfaToken?: string;
+  setupToken?: string;
   accessToken?: string;
   admin?: AdminInfo;
+}
+
+export interface Admin2faSetup {
+  secret: string;
+  otpAuthUrl: string;
 }
 
 /** 백엔드 ErrorResponse 의 message 를 뽑아 throw (로그인 실패 사유 노출용). */
@@ -46,6 +53,24 @@ export function adminLogin(username: string, password: string): Promise<AdminLog
 /** 관리자 2FA OTP 검증 → accessToken 발급. */
 export function adminVerifyOtp(mfaToken: string, otp: string): Promise<AdminLoginResult> {
   return postAdminAuth('/admin/auth/verify-otp', { mfaToken, otp });
+}
+
+/** 첫 로그인 2FA 강제 등록 시작 — 셋업 토큰으로 시크릿/otpauth URL 받기. */
+export async function adminSetup2faFirst(setupToken: string): Promise<Admin2faSetup> {
+  const res = await fetch(`${API_BASE}/admin/auth/2fa/setup-first`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ setupToken }),
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!res.ok) throw new Error(data?.message || '2FA 설정 시작에 실패했습니다.');
+  return data as Admin2faSetup;
+}
+
+/** 첫 로그인 2FA 등록 완료 — 셋업 토큰+OTP 검증 → accessToken 발급(로그인 완료). */
+export function adminEnable2faFirst(setupToken: string, otp: string): Promise<AdminLoginResult> {
+  return postAdminAuth('/admin/auth/2fa/enable-first', { setupToken, otp });
 }
 
 export interface AdminBootstrapResponse {

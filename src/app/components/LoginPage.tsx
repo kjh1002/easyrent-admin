@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { Lock, User, AlertCircle, ShieldCheck } from 'lucide-react';
 import svgPaths from '../imports/svg-1gdbnbe3zj';
 import easyrentLogo from '../assets/brand-easyrent.png';
+import { QRCodeSVG } from 'qrcode.react';
 import { setStoredToken } from '../api/client';
-import { adminLogin, adminVerifyOtp } from '../api/adminApi';
+import { adminLogin, adminVerifyOtp, adminSetup2faFirst, adminEnable2faFirst } from '../api/adminApi';
 
 // 화이트라벨: VITE_BRAND=easyrent 면 이지렌트, 기본은 제때.
 const BRAND = import.meta.env.VITE_BRAND as string | undefined;
@@ -14,11 +15,14 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ onLogin }: LoginPageProps) {
-  const [step, setStep] = useState<'login' | 'otp'>('login');
+  const [step, setStep] = useState<'login' | 'setup' | 'otp'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [mfaToken, setMfaToken] = useState('');
+  const [setupToken, setSetupToken] = useState('');
+  const [otpAuthUrl, setOtpAuthUrl] = useState('');
+  const [secret, setSecret] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -37,6 +41,15 @@ export function LoginPage({ onLogin }: LoginPageProps) {
         setMfaToken(res.mfaToken);
         setStep('otp');
         setOtp('');
+      } else if (res.setupRequired && res.setupToken) {
+        // 첫 로그인 → 2FA 강제 등록
+        const token = res.setupToken;
+        setSetupToken(token);
+        const setup = await adminSetup2faFirst(token);
+        setOtpAuthUrl(setup.otpAuthUrl);
+        setSecret(setup.secret);
+        setStep('setup');
+        setOtp('');
       } else if (res.accessToken) {
         finish(res.accessToken, res.admin?.name ?? '관리자');
       } else {
@@ -44,6 +57,24 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '로그인에 실패했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEnableFirst = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const res = await adminEnable2faFirst(setupToken, otp.trim());
+      if (res.accessToken) {
+        finish(res.accessToken, res.admin?.name ?? '관리자');
+      } else {
+        setError('2단계 인증 등록에 실패했습니다.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '2단계 인증 등록에 실패했습니다.');
     } finally {
       setLoading(false);
     }
@@ -136,6 +167,50 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 className="w-full py-2.5 bg-[#335FFF] text-white rounded-lg hover:bg-[#2a4fd9] transition-colors text-[14px] disabled:opacity-60"
               >
                 {loading ? '로그인 중…' : '로그인'}
+              </button>
+            </form>
+          ) : step === 'setup' ? (
+            <form onSubmit={handleEnableFirst} className="space-y-4">
+              <div className="flex items-center gap-2 text-[13px] text-gray-600">
+                <ShieldCheck className="w-4 h-4 text-[#335FFF]" />
+                2단계 인증 등록 — 최초 1회 필수
+              </div>
+              <p className="text-[12px] text-gray-500 leading-relaxed">
+                인증 앱(Google Authenticator 등)으로 QR을 스캔하거나 키를 직접 입력한 뒤,
+                생성된 6자리 코드를 입력하세요.
+              </p>
+              <div className="flex justify-center p-3 bg-white border border-gray-100 rounded-lg">
+                {otpAuthUrl && <QRCodeSVG value={otpAuthUrl} size={168} />}
+              </div>
+              <div className="text-center">
+                <p className="text-[11px] text-gray-400 mb-1">QR 스캔이 안 되면 키 직접 입력</p>
+                <code className="inline-block text-[12px] bg-gray-50 border border-gray-200 rounded px-2 py-1 break-all select-all">
+                  {secret}
+                </code>
+              </div>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 text-[18px] tracking-[0.4em] text-center font-mono"
+                placeholder="000000"
+                autoFocus
+                required
+              />
+              <button
+                type="submit"
+                disabled={loading || otp.length !== 6}
+                className="w-full py-2.5 bg-[#335FFF] text-white rounded-lg hover:bg-[#2a4fd9] transition-colors text-[14px] disabled:opacity-60"
+              >
+                {loading ? '등록 중…' : '등록하고 로그인'}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setStep('login'); setError(''); setOtp(''); }}
+                className="w-full text-[12px] text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                ← 다시 로그인
               </button>
             </form>
           ) : (
