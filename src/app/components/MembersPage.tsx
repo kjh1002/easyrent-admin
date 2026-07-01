@@ -16,10 +16,11 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
 
   const filteredMembers = members.filter(member => {
-    const matchesSearch = 
-      member.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      member.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      member.email.toLowerCase().includes(searchTerm.toLowerCase());
+    const q = searchTerm.toLowerCase();
+    const matchesSearch =
+      (member.code ?? '').toLowerCase().includes(q) ||
+      (member.name ?? '').toLowerCase().includes(q) ||
+      (member.email ?? '').toLowerCase().includes(q);
     
     const matchesStatus = statusFilter === 'all' || member.status === statusFilter;
     
@@ -196,7 +197,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 text-[13px]">
-                            {member.name.charAt(0)}
+                            {member.name?.charAt(0) ?? '?'}
                           </div>
                           <div>
                             <div className="text-[14px] text-gray-900">{member.name}</div>
