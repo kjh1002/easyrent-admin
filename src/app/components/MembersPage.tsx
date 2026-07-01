@@ -191,7 +191,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                   const mainRow = (
                     <tr 
                       key={member.code}
-                      className={`group transition-colors cursor-pointer ${expandedMember === member.code ? 'bg-blue-50/30' : 'hover:bg-gray-50/50'}`}
+                      className={`group transition-colors cursor-pointer ${member.code != null && expandedMember === member.code ? 'bg-blue-50/30' : 'hover:bg-gray-50/50'}`}
                       onClick={() => onViewDetail(member.code)}
                     >
                       <td className="px-5 py-3.5">
@@ -222,11 +222,11 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                           onClick={(e) => {
                             e.stopPropagation();
                             setExpandedMember(
-                              expandedMember === member.code ? null : member.code
+                              member.code != null && expandedMember === member.code ? null : member.code
                             );
                           }}
                           className={`inline-flex items-center gap-1 px-2.5 py-1 text-[12px] rounded-md transition-colors ${
-                            expandedMember === member.code 
+                            member.code != null && expandedMember === member.code 
                               ? 'bg-blue-50 text-blue-600' 
                               : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'
                           }`}
@@ -234,7 +234,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                           상태 변경
                           <ChevronDown
                             className={`w-3 h-3 transition-transform duration-150 ${
-                              expandedMember === member.code ? 'rotate-180' : ''
+                              member.code != null && expandedMember === member.code ? 'rotate-180' : ''
                             }`}
                           />
                         </button>
@@ -242,7 +242,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                     </tr>
                   );
 
-                  if (expandedMember === member.code) {
+                  if (member.code != null && expandedMember === member.code) {
                     return [
                       mainRow,
                       <tr key={`${member.code}-expanded`} className="bg-blue-50/20">
