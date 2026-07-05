@@ -1,12 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { LoginPage } from './components/LoginPage';
 import { AdminLayout } from './components/AdminLayout';
-import {
-  AUTH_EXPIRED_EVENT,
-  clearStoredToken,
-  getStoredToken,
-  isTokenExpired,
-} from './api/client';
+import { AUTH_EXPIRED_EVENT } from './api/client';
+import { adminLogout } from './api/adminApi';
 import { loadAdminData } from './data/mockData';
 import easyrentLogo from './assets/brand-easyrent.png';
 
@@ -30,15 +26,22 @@ export default function App() {
   const [dataReady, setDataReady] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
 
-  const handleLogout = useCallback(() => {
+  // 로컬 UI 세션만 정리(로그인 화면 복귀). 실제 인증은 httpOnly 쿠키+서버가 관리.
+  const clearSession = useCallback(() => {
     setIsLoggedIn(false);
     setAdminName('');
     setDataReady(false);
     setDataError(null);
     localStorage.removeItem('adminLoggedIn');
     localStorage.removeItem('adminName');
-    clearStoredToken();
   }, []);
+
+  // 사용자가 직접 로그아웃: 서버에 쿠키 제거 요청 후 로컬 세션 정리.
+  const handleLogout = useCallback(() => {
+    // 실패해도(이미 만료 등) UI 는 로그아웃 처리. 401 은 notifyAuthExpired 가 별도로 삼킨다.
+    adminLogout().catch(() => {});
+    clearSession();
+  }, [clearSession]);
 
   // 로그인 직후 / 새로고침 직후 1회: 백엔드에서 admin 데이터 부트스트랩.
   useEffect(() => {
@@ -57,25 +60,25 @@ export default function App() {
     };
   }, [isLoggedIn, dataReady]);
 
-  // 초기 진입: localStorage 로그인 상태 + JWT 만료 모두 검증.
+  // 초기 진입: localStorage 로그인 힌트만 확인(토큰은 httpOnly 쿠키라 JS 가 못 읽음).
+  // 쿠키의 실제 유효성은 첫 API 호출(부트스트랩)의 401 응답으로 검증된다.
   useEffect(() => {
     const loggedIn = localStorage.getItem('adminLoggedIn');
     const name = localStorage.getItem('adminName');
-    const token = getStoredToken();
-    if (loggedIn === 'true' && name && token && !isTokenExpired(token)) {
+    if (loggedIn === 'true' && name) {
       setIsLoggedIn(true);
       setAdminName(name);
-    } else if (loggedIn === 'true' || token) {
-      handleLogout();
+    } else if (loggedIn === 'true') {
+      clearSession();
     }
-  }, [handleLogout]);
+  }, [clearSession]);
 
-  // API 호출 중 토큰 만료/401 감지 시 강제 로그아웃 이벤트.
+  // API 호출 중 401/403(쿠키 만료·무효) 감지 시 강제 로그아웃(로컬 세션만 정리).
   useEffect(() => {
-    const onAuthExpired = () => handleLogout();
+    const onAuthExpired = () => clearSession();
     window.addEventListener(AUTH_EXPIRED_EVENT, onAuthExpired);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onAuthExpired);
-  }, [handleLogout]);
+  }, [clearSession]);
 
   const handleLogin = (name: string) => {
     setIsLoggedIn(true);

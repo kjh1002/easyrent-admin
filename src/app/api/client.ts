@@ -3,33 +3,12 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 /** 인증 만료/실패 시 App 에서 강제 로그아웃 처리하도록 발사하는 글로벌 이벤트. */
 export const AUTH_EXPIRED_EVENT = 'admin:auth-expired';
 
-export function getStoredToken(): string | null {
-  return localStorage.getItem('adminToken');
-}
-
-export function setStoredToken(token: string): void {
-  localStorage.setItem('adminToken', token);
-}
-
-export function clearStoredToken(): void {
-  localStorage.removeItem('adminToken');
-}
-
-/** JWT exp 클레임 검증. 만료/파싱 실패 시 true. */
-export function isTokenExpired(token: string | null): boolean {
-  if (!token) return true;
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1] || ''));
-    if (typeof payload.exp !== 'number') return true;
-    // exp 는 초 단위, Date.now() 는 ms 단위 — 10초 클럭 스큐 여유.
-    return payload.exp * 1000 < Date.now() - 10_000;
-  } catch {
-    return true;
-  }
-}
-
+/**
+ * 액세스 토큰은 httpOnly 쿠키(access_token)에 있어 JS 가 읽을 수 없다.
+ * 여기서는 서버 401/403 응답 기반으로만 세션 만료를 감지하고,
+ * UI 힌트 플래그(adminLoggedIn/adminName)만 정리 후 이벤트를 발사한다.
+ */
 function notifyAuthExpired(): void {
-  clearStoredToken();
   localStorage.removeItem('adminLoggedIn');
   localStorage.removeItem('adminName');
   window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
@@ -69,16 +48,11 @@ function buildApiError(status: number, text: string): ApiError {
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const token = getStoredToken();
-  // 요청 전 만료 체크 — 만료된 토큰으로 호출하지 않고 즉시 강제 로그아웃.
-  if (token && isTokenExpired(token)) {
-    notifyAuthExpired();
-    throw new Error('API 401: token expired');
-  }
   const res = await fetch(`${BASE_URL}${path}`, {
+    // 액세스 토큰이 httpOnly 쿠키라 모든 요청에 쿠키를 자동 첨부한다.
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options?.headers,
     },
     ...options,

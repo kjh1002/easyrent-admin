@@ -3,7 +3,7 @@
  *
  * 백엔드의 AdminFigmaController 가 변환 책임을 다 가지고 있어서 여기는 단순 fetch + 타입 단언만.
  */
-import { api, getStoredToken } from './client';
+import { api } from './client';
 import type { Member, Transaction, Contract, PageType } from '../types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string) || '/api/v1';
@@ -21,7 +21,8 @@ export interface AdminLoginResult {
   setupRequired?: boolean;
   mfaToken?: string;
   setupToken?: string;
-  accessToken?: string;
+  /** 최종 로그인 성공 여부. 성공 시 서버가 httpOnly 쿠키(access_token)를 Set-Cookie 로 내려준다. */
+  loggedIn?: boolean;
   admin?: AdminInfo;
 }
 
@@ -34,6 +35,8 @@ export interface Admin2faSetup {
 async function postAdminAuth(path: string, body: unknown): Promise<AdminLoginResult> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
+    // 성공 응답의 Set-Cookie(access_token) 를 저장하고, 중간단계 쿠키도 실리도록 include.
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
@@ -59,6 +62,7 @@ export function adminVerifyOtp(mfaToken: string, otp: string): Promise<AdminLogi
 export async function adminSetup2faFirst(setupToken: string): Promise<Admin2faSetup> {
   const res = await fetch(`${API_BASE}/admin/auth/2fa/setup-first`, {
     method: 'POST',
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ setupToken }),
   });
@@ -68,13 +72,18 @@ export async function adminSetup2faFirst(setupToken: string): Promise<Admin2faSe
   return data as Admin2faSetup;
 }
 
-/** 첫 로그인 2FA 등록 완료 — 셋업 토큰+OTP 검증 → accessToken 발급(로그인 완료). */
+/** 첫 로그인 2FA 등록 완료 — 셋업 토큰+OTP 검증 → 로그인 완료(Set-Cookie access_token). */
 export function adminEnable2faFirst(setupToken: string, otp: string): Promise<AdminLoginResult> {
   return postAdminAuth('/admin/auth/2fa/enable-first', { setupToken, otp });
 }
 
+/** 관리자 로그아웃 — 서버가 httpOnly access_token 쿠키를 제거한다. (인증 필요) */
+export function adminLogout(): Promise<unknown> {
+  return api.post('/admin/auth/logout');
+}
+
 /**
- * 관리자 비밀번호 변경. (인증 필요 — Bearer 토큰 자동 첨부)
+ * 관리자 비밀번호 변경. (인증 필요 — httpOnly 쿠키 자동 첨부)
  *
  * 주의: api.post 는 401/403 응답을 만나면 세션 만료로 간주해 강제 로그아웃시킨다.
  * 그런데 이 엔드포인트는 "현재 비밀번호 불일치" 를 401(ADMIN_LOGIN_FAILED)로 돌려주므로,
@@ -85,13 +94,10 @@ export async function adminChangePassword(
   currentPassword: string,
   newPassword: string,
 ): Promise<{ message: string }> {
-  const token = getStoredToken();
   const res = await fetch(`${API_BASE}/admin/auth/change-password`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ currentPassword, newPassword }),
   });
   const text = await res.text();

@@ -3,7 +3,6 @@ import { Lock, User, AlertCircle, ShieldCheck } from 'lucide-react';
 import svgPaths from '../imports/svg-1gdbnbe3zj';
 import easyrentLogo from '../assets/brand-easyrent.png';
 import { QRCodeSVG } from 'qrcode.react';
-import { setStoredToken } from '../api/client';
 import { adminLogin, adminVerifyOtp, adminSetup2faFirst, adminEnable2faFirst } from '../api/adminApi';
 
 // 화이트라벨: VITE_BRAND=easyrent 면 이지렌트, 기본은 제때.
@@ -26,8 +25,9 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const finish = (accessToken: string, name: string) => {
-    setStoredToken(accessToken);
+  // 액세스 토큰은 서버가 httpOnly 쿠키(access_token)로 내려주므로 여기선 저장하지 않고
+  // UI 힌트(로그인 상태/이름)만 App 으로 넘긴다.
+  const finish = (name: string) => {
     onLogin(name || '관리자');
   };
 
@@ -50,8 +50,8 @@ export function LoginPage({ onLogin }: LoginPageProps) {
         setSecret(setup.secret);
         setStep('setup');
         setOtp('');
-      } else if (res.accessToken) {
-        finish(res.accessToken, res.admin?.name ?? '관리자');
+      } else if (res.loggedIn || res.admin) {
+        finish(res.admin?.name ?? '관리자');
       } else {
         setError('로그인에 실패했습니다. 다시 시도해주세요.');
       }
@@ -68,8 +68,8 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     setLoading(true);
     try {
       const res = await adminEnable2faFirst(setupToken, otp.trim());
-      if (res.accessToken) {
-        finish(res.accessToken, res.admin?.name ?? '관리자');
+      if (res.loggedIn || res.admin) {
+        finish(res.admin?.name ?? '관리자');
       } else {
         setError('2단계 인증 등록에 실패했습니다.');
       }
@@ -86,8 +86,8 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     setLoading(true);
     try {
       const res = await adminVerifyOtp(mfaToken, otp.trim());
-      if (res.accessToken) {
-        finish(res.accessToken, res.admin?.name ?? '관리자');
+      if (res.loggedIn || res.admin) {
+        finish(res.admin?.name ?? '관리자');
       } else {
         setError('인증에 실패했습니다. 다시 시도해주세요.');
       }
