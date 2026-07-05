@@ -1,8 +1,15 @@
 import React, { useState } from 'react';
-import { X, AlertCircle, ChevronRight } from 'lucide-react';
+import { X, AlertCircle, ChevronRight, Upload, FileText, CheckCircle2, Loader2 } from 'lucide-react';
 import type { Transaction } from '../types';
 import { mockMembers } from '../data/mockData';
-import { cancelTransaction } from '../api/adminApi';
+import {
+  cancelTransaction,
+  completeTransfer,
+  attachReceipt,
+  fetchReceiptUploadUrl,
+  fetchReceiptUrl,
+  uploadFileToUrl,
+} from '../api/adminApi';
 import { MemberDetailPage } from './MemberDetailPage';
 import { RevealGuard } from './RevealGuard';
 
@@ -15,6 +22,123 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
   const member = mockMembers.find(m => m.code === transaction.memberCode);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [showMemberDetail, setShowMemberDetail] = useState(false);
+
+  // ── 빅스페이먼츠 이체확인증(송금 증빙) 상태 — 액션 후 즉시 반영 위해 로컬 미러링 ──────────────
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [bigsCode, setBigsCode] = useState('');
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [canComplete, setCanComplete] = useState(!!transaction.canCompleteTransfer);
+  const [transferDone, setTransferDone] = useState(!!transaction.transferCompleted);
+  const [hasReceipt, setHasReceipt] = useState(!!transaction.hasReceipt);
+  const [savedCode, setSavedCode] = useState<string | null>(transaction.bigsPaymentCode ?? null);
+  const [uploadedAt, setUploadedAt] = useState<string | null>(transaction.receiptUploadedAt ?? null);
+
+  // 파일이 선택돼 있으면 업로드하고 저장용 fileUrl 반환. 없으면 undefined.
+  const uploadReceiptIfNeeded = async (): Promise<string | undefined> => {
+    if (!receiptFile) return undefined;
+    const { uploadUrl, fileUrl } = await fetchReceiptUploadUrl(transaction.id, receiptFile.name);
+    await uploadFileToUrl(uploadUrl, receiptFile);
+    return fileUrl;
+  };
+
+  const applyReceiptResult = (res: {
+    hasReceipt: boolean;
+    bigsPaymentCode: string | null;
+    receiptUploadedAt: string | null;
+  }) => {
+    // prop 객체도 갱신 — 목록(mockTransactions live binding) 재오픈 시 반영.
+    transaction.hasReceipt = res.hasReceipt;
+    transaction.bigsPaymentCode = res.bigsPaymentCode;
+    transaction.receiptUploadedAt = res.receiptUploadedAt;
+    setHasReceipt(res.hasReceipt);
+    setSavedCode(res.bigsPaymentCode);
+    setUploadedAt(res.receiptUploadedAt);
+    setReceiptFile(null);
+    setBigsCode('');
+  };
+
+  const handleCompleteTransfer = async () => {
+    setReceiptBusy(true);
+    try {
+      const fileUrl = await uploadReceiptIfNeeded();
+      const body: { transferReceiptUrl?: string; bigsPaymentCode?: string } = {};
+      if (fileUrl) body.transferReceiptUrl = fileUrl;
+      if (bigsCode.trim()) body.bigsPaymentCode = bigsCode.trim();
+      const res = await completeTransfer(
+        transaction.id,
+        Object.keys(body).length ? body : undefined,
+      );
+      transaction.canCompleteTransfer = false;
+      transaction.transferCompleted = true;
+      setCanComplete(false);
+      setTransferDone(true);
+      applyReceiptResult(res);
+      alert('송금 완료 처리되었습니다.');
+    } catch (e) {
+      alert(e instanceof Error ? e.message : '송금 완료 처리에 실패했습니다.');
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
+
+  const handleAttachReceipt = async () => {
+    if (!receiptFile && !bigsCode.trim()) {
+      alert('이체확인증 파일 또는 결제코드를 입력해주세요.');
+      return;
+    }
+    setReceiptBusy(true);
+    try {
+      const fileUrl = await uploadReceiptIfNeeded();
+      const body: { transferReceiptUrl?: string; bigsPaymentCode?: string } = {};
+      if (fileUrl) body.transferReceiptUrl = fileUrl;
+      if (bigsCode.trim()) body.bigsPaymentCode = bigsCode.trim();
+      const res = await attachReceipt(transaction.id, body);
+      applyReceiptResult(res);
+      alert('이체확인증이 첨부되었습니다.');
+    } catch (e) {
+      alert(e instanceof Error ? e.message : '이체확인증 첨부에 실패했습니다.');
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
+
+  const handleViewReceipt = async () => {
+    try {
+      const res = await fetchReceiptUrl(transaction.id);
+      if (res.available && res.url) {
+        window.open(res.url, '_blank', 'noopener');
+      } else {
+        alert('이체확인증을 불러올 수 없습니다.');
+      }
+    } catch {
+      alert('이체확인증 열람에 실패했습니다.');
+    }
+  };
+
+  // 파일/결제코드 입력 폼 (송금완료·첨부·교체 공용).
+  const receiptInputs = (
+    <div className="space-y-2.5">
+      <label className="flex items-center gap-2 px-3 py-2.5 border border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-blue-400 transition-colors text-[13px] text-gray-600">
+        <Upload className="w-4 h-4 text-gray-400" />
+        <span className="truncate">{receiptFile ? receiptFile.name : '이체확인증 파일 선택 (선택)'}</span>
+        <input
+          type="file"
+          accept=".jpg,.jpeg,.png,.webp,.heic,.pdf,image/*,application/pdf"
+          className="hidden"
+          disabled={receiptBusy}
+          onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+        />
+      </label>
+      <input
+        type="text"
+        value={bigsCode}
+        disabled={receiptBusy}
+        onChange={(e) => setBigsCode(e.target.value)}
+        placeholder="빅스페이먼츠 결제코드 (선택)"
+        className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-[13px] text-gray-900 focus:outline-none focus:border-blue-400"
+      />
+    </div>
+  );
 
   React.useEffect(() => {
     const handleEscKey = (e: KeyboardEvent) => {
@@ -213,6 +337,79 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                     </div>
                   </RevealGuard>
                 </div>
+
+                {/* 송금 증빙 (빅스페이먼츠 이체확인증) */}
+                {(canComplete || transferDone) && (
+                  <div className="bg-white rounded-lg p-5 border border-gray-200">
+                    <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+                      <h3 className="text-[14px] text-gray-900">송금 증빙 (빅스페이먼츠)</h3>
+                      {transferDone && (
+                        <span className="flex items-center gap-1 text-[12px] text-blue-600">
+                          <CheckCircle2 className="w-4 h-4" /> 송금 완료
+                        </span>
+                      )}
+                    </div>
+
+                    {hasReceipt ? (
+                      // 증빙 있음: 결제코드 + 이체확인증 보기 + 교체
+                      <div className="space-y-3">
+                        <div className="space-y-2.5 text-[13px]">
+                          <div className="flex justify-between"><span className="text-gray-500">결제코드</span><span className="text-gray-900 font-mono">{savedCode || '-'}</span></div>
+                          {uploadedAt && (
+                            <div className="flex justify-between"><span className="text-gray-500">첨부일시</span><span className="text-gray-900">{uploadedAt}</span></div>
+                          )}
+                        </div>
+                        <button
+                          onClick={handleViewReceipt}
+                          className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors text-[13px]"
+                        >
+                          <FileText className="w-4 h-4" /> 이체확인증 보기
+                        </button>
+                        <details className="pt-1">
+                          <summary className="text-[12px] text-gray-400 cursor-pointer hover:text-gray-600">증빙 교체</summary>
+                          <div className="mt-3 space-y-3">
+                            {receiptInputs}
+                            <button
+                              onClick={handleAttachReceipt}
+                              disabled={receiptBusy}
+                              className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-[13px] disabled:opacity-60"
+                            >
+                              {receiptBusy && <Loader2 className="w-4 h-4 animate-spin" />} 증빙 교체
+                            </button>
+                          </div>
+                        </details>
+                      </div>
+                    ) : canComplete ? (
+                      // 송금 대기: 증빙(선택) 첨부 + 송금완료 처리
+                      <div className="space-y-3">
+                        <p className="text-[12px] text-gray-400">
+                          이체확인증/결제코드는 선택입니다. 없이도 송금완료 처리할 수 있고 나중에 첨부할 수 있습니다.
+                        </p>
+                        {receiptInputs}
+                        <button
+                          onClick={handleCompleteTransfer}
+                          disabled={receiptBusy}
+                          className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-[13px] disabled:opacity-60"
+                        >
+                          {receiptBusy && <Loader2 className="w-4 h-4 animate-spin" />} 송금 완료 처리
+                        </button>
+                      </div>
+                    ) : (
+                      // 송금완료됐지만 증빙 없음: 나중 첨부
+                      <div className="space-y-3">
+                        <p className="text-[12px] text-gray-400">아직 첨부된 이체확인증이 없습니다.</p>
+                        {receiptInputs}
+                        <button
+                          onClick={handleAttachReceipt}
+                          disabled={receiptBusy}
+                          className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-[13px] disabled:opacity-60"
+                        >
+                          {receiptBusy && <Loader2 className="w-4 h-4 animate-spin" />} 이체확인증 첨부
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>

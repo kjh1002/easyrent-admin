@@ -55,6 +55,13 @@ export interface Transaction {
   payeeName?: string; // 수취인(예금주)
   payeeBank?: string; // 수취 은행
   payeeAccount?: string; // 수취 계좌번호
+
+  // 빅스페이먼츠 송금/이체확인증 증빙 상태 (백엔드 bootstrap 이 채워줌)
+  canCompleteTransfer?: boolean; // 송금완료 처리 가능한 대기 상태 (계약 TRANSFERRING)
+  transferCompleted?: boolean; // 임대인 송금 완료됨
+  hasReceipt?: boolean; // 이체확인증 파일 첨부됨
+  bigsPaymentCode?: string | null; // 빅스페이먼츠 결제코드
+  receiptUploadedAt?: string | null; // 증빙 첨부 시각
 }
 
 export interface Contract {

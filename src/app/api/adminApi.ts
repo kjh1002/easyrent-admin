@@ -200,3 +200,96 @@ export function recordPiiAccess(
 ): Promise<PiiAccessResult> {
   return api.post<PiiAccessResult>('/admin/audit/pii-access', { targetType, targetId, fields });
 }
+
+// ── 빅스페이먼츠 이체확인증(송금 증빙) ─────────────────────────────────────────
+// 백엔드 AdminPaymentController(/api/v1/admin/payments/{numericId}/...) 를 호출한다.
+// 프론트의 transaction.id 는 figma 포맷("T0000000001") 이므로 숫자 결제 ID 로 변환해 사용.
+
+/** figma transaction id("T0000000001")에서 숫자 결제 ID 추출. */
+export function paymentNumericId(figmaTransactionId: string): number {
+  const digits = figmaTransactionId.replace(/[^0-9]/g, '');
+  return digits ? parseInt(digits, 10) : NaN;
+}
+
+export interface ReceiptUploadUrlResponse {
+  uploadUrl: string;
+  fileUrl: string;
+  objectName: string;
+  expiresAt: string;
+}
+
+/** 이체확인증 업로드용 Presigned URL 발급 (계약서 업로드와 동일 패턴). */
+export function fetchReceiptUploadUrl(
+  transactionId: string,
+  fileName: string,
+): Promise<ReceiptUploadUrlResponse> {
+  const id = paymentNumericId(transactionId);
+  const q = fileName ? `?fileName=${encodeURIComponent(fileName)}` : '';
+  return api.get<ReceiptUploadUrlResponse>(`/admin/payments/${id}/receipt-upload-url${q}`);
+}
+
+/**
+ * 발급받은 PAR uploadUrl 로 파일을 직접 PUT 업로드 (OCI 비공개 버킷).
+ * api client 를 쓰지 않는 이유: 외부(OCI) URL 이고 Authorization 헤더가 붙으면 안 되기 때문.
+ */
+export async function uploadFileToUrl(uploadUrl: string, file: File): Promise<void> {
+  const res = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`파일 업로드 실패 (${res.status}) ${text.slice(0, 120)}`);
+  }
+}
+
+export interface TransferCompleteResponse {
+  message: string;
+  paymentId: number;
+  contractId: number;
+  contractStatus: string;
+  transferredAt: string;
+  hasReceipt: boolean;
+  bigsPaymentCode: string | null;
+  receiptUploadedAt: string | null;
+}
+
+/** 송금 완료 처리 (+ 선택 이체확인증 URL/결제코드 첨부). */
+export function completeTransfer(
+  transactionId: string,
+  body?: { transferReceiptUrl?: string; bigsPaymentCode?: string },
+): Promise<TransferCompleteResponse> {
+  const id = paymentNumericId(transactionId);
+  return api.patch<TransferCompleteResponse>(`/admin/payments/${id}/transfer-complete`, body ?? {});
+}
+
+export interface ReceiptAttachResponse {
+  message: string;
+  paymentId: number;
+  hasReceipt: boolean;
+  bigsPaymentCode: string | null;
+  receiptUploadedAt: string | null;
+}
+
+/** 이미 송금완료된 결제에 이체확인증/결제코드 나중 첨부(교체). 최소 하나 필요. */
+export function attachReceipt(
+  transactionId: string,
+  body: { transferReceiptUrl?: string; bigsPaymentCode?: string },
+): Promise<ReceiptAttachResponse> {
+  const id = paymentNumericId(transactionId);
+  return api.patch<ReceiptAttachResponse>(`/admin/payments/${id}/receipt`, body);
+}
+
+export interface ReceiptUrlResponse {
+  url: string | null;
+  available: boolean;
+  expiresInSeconds?: number;
+  bigsPaymentCode?: string | null;
+}
+
+/** 이체확인증 열람용 단기 서명 URL 발급. 호출 시 백엔드에 열람 감사 로그가 남는다. */
+export function fetchReceiptUrl(transactionId: string): Promise<ReceiptUrlResponse> {
+  const id = paymentNumericId(transactionId);
+  return api.get<ReceiptUrlResponse>(`/admin/payments/${id}/receipt-url`);
+}
