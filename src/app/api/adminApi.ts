@@ -3,7 +3,7 @@
  *
  * 백엔드의 AdminFigmaController 가 변환 책임을 다 가지고 있어서 여기는 단순 fetch + 타입 단언만.
  */
-import { api } from './client';
+import { api, ApiError } from './client';
 import type { Member, Transaction, Contract, PageType } from '../types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string) || '/api/v1';
@@ -103,7 +103,8 @@ export async function adminChangePassword(
   const text = await res.text();
   const data = text ? JSON.parse(text) : {};
   if (!res.ok) {
-    throw new Error(data?.message || '비밀번호 변경에 실패했습니다.');
+    // status 를 보존해 호출부(모달)가 401(현재 비밀번호 불일치)을 필드 인라인 에러로 구분할 수 있게 한다.
+    throw new ApiError(res.status, data?.message || '비밀번호 변경에 실패했습니다.', data?.error, data);
   }
   return data as { message: string };
 }
