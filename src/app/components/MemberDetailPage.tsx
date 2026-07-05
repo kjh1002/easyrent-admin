@@ -4,6 +4,7 @@ import { mockMembers, mockTransactions, mockContracts } from '../data/mockData';
 import { updateMemberStatus } from '../api/adminApi';
 import type { Member } from '../types';
 import { TransactionDetailModal } from './TransactionDetailModal';
+import { RevealGuard } from './RevealGuard';
 import type { Transaction } from '../types';
 
 interface MemberDetailPageProps {
@@ -252,19 +253,26 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
         {/* 기본 정보 */}
         <div className="bg-white rounded-xl border border-gray-200/80 p-6">
           <h3 className="text-[14px] text-gray-900 mb-4">기본 정보</h3>
-          <div className="space-y-3">
-            {[
-              { label: '이름', value: member.name || '정보 없음' },
-              { label: '이메일', value: member.email || '정보 없음' },
-              { label: '휴대폰 번호', value: member.phone || '정보 없음' },
-              { label: '생년월일', value: member.birthDate || '정보 없음' },
-            ].map((item) => (
-              <div key={item.label} className="flex justify-between items-center py-1.5 border-b border-gray-50 last:border-0">
-                <span className="text-[13px] text-gray-500">{item.label}</span>
-                <span className="text-[13px] text-gray-900">{item.value}</span>
-              </div>
-            ))}
-          </div>
+          <RevealGuard
+            targetType="MEMBER_DETAIL"
+            targetId={member.code}
+            fields={['name', 'email', 'phone', 'birthDate']}
+            label="회원 기본정보(이메일·전화·생년월일)"
+          >
+            <div className="space-y-3">
+              {[
+                { label: '이름', value: member.name || '정보 없음' },
+                { label: '이메일', value: member.email || '정보 없음' },
+                { label: '휴대폰 번호', value: member.phone || '정보 없음' },
+                { label: '생년월일', value: member.birthDate || '정보 없음' },
+              ].map((item) => (
+                <div key={item.label} className="flex justify-between items-center py-1.5 border-b border-gray-50 last:border-0">
+                  <span className="text-[13px] text-gray-500">{item.label}</span>
+                  <span className="text-[13px] text-gray-900">{item.value}</span>
+                </div>
+              ))}
+            </div>
+          </RevealGuard>
         </div>
       </div>
 
@@ -283,6 +291,12 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
             <p className="text-[13px] text-gray-500">등록된 계약서가 없습니다</p>
           </div>
         ) : (
+          <RevealGuard
+            targetType="CONTRACT"
+            targetId={member.code}
+            fields={['propertyAddress', 'monthlyRent', 'contractType']}
+            label="계약서 정보"
+          >
           <div className="divide-y divide-gray-50">
             {memberContracts.map((contract) => (
               <div key={contract.id} className="px-5 py-4 hover:bg-gray-50/50 transition-colors">
@@ -313,6 +327,7 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
               </div>
             ))}
           </div>
+          </RevealGuard>
         )}
       </div>
 

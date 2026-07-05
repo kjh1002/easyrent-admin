@@ -171,3 +171,32 @@ export function cancelTransaction(transactionId: string, reason?: string): Promi
     reason ? { reason } : {},
   );
 }
+
+// ── 민감정보(PII) 열람 감사 ────────────────────────────────────────────────
+// 상세화면에서 블러 처리된 민감 섹션을 열람할 때 백엔드에 감사 로그를 남긴다. (PIPA 대응)
+
+/** PII 열람 대상 유형 — 백엔드 AdminLog.PiiTargetType 과 1:1. */
+export type PiiTargetType =
+  | 'PAYMENT_DETAIL'
+  | 'MEMBER_DETAIL'
+  | 'CONTRACT'
+  | 'LANDLORD_ACCOUNT'
+  | 'TENANT_INFO';
+
+export interface PiiAccessResult {
+  recorded: boolean;
+}
+
+/**
+ * 민감정보 열람 감사 기록.
+ *
+ * 어떤 관리자가 / 어떤 대상 데이터를(targetType+targetId) / 언제 열람했는지 서버에 남긴다.
+ * IP·User-Agent·관리자명은 서버가 요청 컨텍스트에서 채운다.
+ */
+export function recordPiiAccess(
+  targetType: PiiTargetType,
+  targetId: string,
+  fields?: string[],
+): Promise<PiiAccessResult> {
+  return api.post<PiiAccessResult>('/admin/audit/pii-access', { targetType, targetId, fields });
+}

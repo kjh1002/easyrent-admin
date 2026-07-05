@@ -4,6 +4,7 @@ import type { Transaction } from '../types';
 import { mockMembers } from '../data/mockData';
 import { cancelTransaction } from '../api/adminApi';
 import { MemberDetailPage } from './MemberDetailPage';
+import { RevealGuard } from './RevealGuard';
 
 interface TransactionDetailModalProps {
   transaction: Transaction;
@@ -137,11 +138,18 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
 
                 <div className="bg-white rounded-lg p-5 border border-gray-200">
                   <h3 className="text-[14px] text-gray-900 mb-4 pb-3 border-b border-gray-100">결제 수단</h3>
-                  <div className="space-y-2.5 text-[13px]">
-                    <div className="flex justify-between"><span className="text-gray-500">결제 방법</span><span className="text-gray-900">{transaction.paymentMethod || '-'}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-500">카드 번호</span><span className="text-gray-900 font-mono">{transaction.cardNumber}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-500">승인번호</span><span className="text-gray-900 font-mono">{transaction.approvalNumber || '-'}</span></div>
-                  </div>
+                  <RevealGuard
+                    targetType="PAYMENT_DETAIL"
+                    targetId={transaction.id}
+                    fields={['paymentMethod', 'cardNumber', 'approvalNumber']}
+                    label="결제 수단(카드정보)"
+                  >
+                    <div className="space-y-2.5 text-[13px]">
+                      <div className="flex justify-between"><span className="text-gray-500">결제 방법</span><span className="text-gray-900">{transaction.paymentMethod || '-'}</span></div>
+                      <div className="flex justify-between"><span className="text-gray-500">카드 번호</span><span className="text-gray-900 font-mono">{transaction.cardNumber}</span></div>
+                      <div className="flex justify-between"><span className="text-gray-500">승인번호</span><span className="text-gray-900 font-mono">{transaction.approvalNumber || '-'}</span></div>
+                    </div>
+                  </RevealGuard>
                 </div>
 
                 <div className="bg-white rounded-lg p-5 border border-gray-200">
@@ -162,34 +170,48 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
 
               {/* 오른쪽 */}
               <div className="space-y-5">
-                <button
-                  onClick={() => setShowMemberDetail(true)}
-                  className="w-full bg-white rounded-lg p-5 border border-gray-200 hover:border-gray-300 transition-colors text-left group"
-                >
-                  <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+                <div className="w-full bg-white rounded-lg p-5 border border-gray-200 group">
+                  <button
+                    onClick={() => setShowMemberDetail(true)}
+                    className="w-full flex items-center justify-between mb-4 pb-3 border-b border-gray-100 text-left hover:text-blue-600 transition-colors"
+                  >
                     <h3 className="text-[14px] text-gray-900 flex items-center gap-1.5">
                       임차인 정보
                       <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-blue-500 transition-colors" />
                     </h3>
-                  </div>
-                  <div className="space-y-2.5 text-[13px]">
-                    <div className="flex justify-between"><span className="text-gray-500">이름</span><span className="text-gray-900">{member?.name || '-'}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-500">이메일</span><span className="text-gray-900">{member?.email || '-'}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-500">전화번호</span><span className="text-gray-900">{member?.phone || '-'}</span></div>
-                    <div className="flex justify-between items-start">
-                      <span className="text-gray-500">주소</span>
-                      <span className="text-gray-900 text-right max-w-xs">{transaction.tenantAddress || '-'}</span>
+                  </button>
+                  <RevealGuard
+                    targetType="TENANT_INFO"
+                    targetId={transaction.id}
+                    fields={['name', 'email', 'phone', 'address']}
+                    label="임차인 정보"
+                  >
+                    <div className="space-y-2.5 text-[13px]">
+                      <div className="flex justify-between"><span className="text-gray-500">이름</span><span className="text-gray-900">{member?.name || '-'}</span></div>
+                      <div className="flex justify-between"><span className="text-gray-500">이메일</span><span className="text-gray-900">{member?.email || '-'}</span></div>
+                      <div className="flex justify-between"><span className="text-gray-500">전화번호</span><span className="text-gray-900">{member?.phone || '-'}</span></div>
+                      <div className="flex justify-between items-start">
+                        <span className="text-gray-500">주소</span>
+                        <span className="text-gray-900 text-right max-w-xs">{transaction.tenantAddress || '-'}</span>
+                      </div>
                     </div>
-                  </div>
-                </button>
+                  </RevealGuard>
+                </div>
 
                 <div className="bg-white rounded-lg p-5 border border-gray-200">
                   <h3 className="text-[14px] text-gray-900 mb-4 pb-3 border-b border-gray-100">수취인 정보</h3>
-                  <div className="space-y-2.5 text-[13px]">
-                    <div className="flex justify-between gap-3"><span className="text-gray-500 flex-shrink-0">이름</span><span className="text-gray-900 text-right break-all min-w-0">{transaction.payeeName || '-'}</span></div>
-                    <div className="flex justify-between gap-3"><span className="text-gray-500 flex-shrink-0">은행</span><span className="text-gray-900 text-right break-all min-w-0">{transaction.payeeBank || '-'}</span></div>
-                    <div className="flex justify-between items-start gap-3"><span className="text-gray-500 flex-shrink-0 whitespace-nowrap">계좌번호</span><span className="text-gray-900 font-mono text-right break-all min-w-0">{transaction.payeeAccount || '-'}</span></div>
-                  </div>
+                  <RevealGuard
+                    targetType="LANDLORD_ACCOUNT"
+                    targetId={transaction.id}
+                    fields={['payeeName', 'payeeBank', 'payeeAccount']}
+                    label="수취인(임대인) 계좌"
+                  >
+                    <div className="space-y-2.5 text-[13px]">
+                      <div className="flex justify-between gap-3"><span className="text-gray-500 flex-shrink-0">이름</span><span className="text-gray-900 text-right break-all min-w-0">{transaction.payeeName || '-'}</span></div>
+                      <div className="flex justify-between gap-3"><span className="text-gray-500 flex-shrink-0">은행</span><span className="text-gray-900 text-right break-all min-w-0">{transaction.payeeBank || '-'}</span></div>
+                      <div className="flex justify-between items-start gap-3"><span className="text-gray-500 flex-shrink-0 whitespace-nowrap">계좌번호</span><span className="text-gray-900 font-mono text-right break-all min-w-0">{transaction.payeeAccount || '-'}</span></div>
+                    </div>
+                  </RevealGuard>
                 </div>
               </div>
             </div>
