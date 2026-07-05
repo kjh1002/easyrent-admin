@@ -3,7 +3,7 @@
  *
  * 백엔드의 AdminFigmaController 가 변환 책임을 다 가지고 있어서 여기는 단순 fetch + 타입 단언만.
  */
-import { api } from './client';
+import { api, getStoredToken } from './client';
 import type { Member, Transaction, Contract, PageType } from '../types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string) || '/api/v1';
@@ -71,6 +71,35 @@ export async function adminSetup2faFirst(setupToken: string): Promise<Admin2faSe
 /** 첫 로그인 2FA 등록 완료 — 셋업 토큰+OTP 검증 → accessToken 발급(로그인 완료). */
 export function adminEnable2faFirst(setupToken: string, otp: string): Promise<AdminLoginResult> {
   return postAdminAuth('/admin/auth/2fa/enable-first', { setupToken, otp });
+}
+
+/**
+ * 관리자 비밀번호 변경. (인증 필요 — Bearer 토큰 자동 첨부)
+ *
+ * 주의: api.post 는 401/403 응답을 만나면 세션 만료로 간주해 강제 로그아웃시킨다.
+ * 그런데 이 엔드포인트는 "현재 비밀번호 불일치" 를 401(ADMIN_LOGIN_FAILED)로 돌려주므로,
+ * api.post 를 쓰면 비번만 틀려도 로그아웃돼 버린다. 그래서 여기서는 직접 fetch 하고
+ * 401 을 로그아웃이 아니라 사용자에게 보여줄 에러 메시지로 처리한다.
+ */
+export async function adminChangePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ message: string }> {
+  const token = getStoredToken();
+  const res = await fetch(`${API_BASE}/admin/auth/change-password`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!res.ok) {
+    throw new Error(data?.message || '비밀번호 변경에 실패했습니다.');
+  }
+  return data as { message: string };
 }
 
 export interface AdminBootstrapResponse {

@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, LogOut, ChevronDown, FileText, CreditCard, UserPlus, AlertCircle, CheckCircle, Clock } from 'lucide-react';
+import { Bell, LogOut, ChevronDown, FileText, CreditCard, UserPlus, AlertCircle, CheckCircle, Clock, KeyRound } from 'lucide-react';
 import type { PageType } from '../types';
 import { fetchAdminNotifications, type AdminNotification } from '../api/adminApi';
+import { ChangePasswordModal } from './ChangePasswordModal';
 
 type Notification = AdminNotification;
 
@@ -43,6 +44,7 @@ function saveReadIds(ids: Set<string>): void {
 
 export function Header({ adminName, onLogout, currentPage, onNavigate }: HeaderProps) {
   const [showDropdown, setShowDropdown] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -227,6 +229,17 @@ export function Header({ adminName, onLogout, currentPage, onNavigate }: HeaderP
                 <button
                   onClick={() => {
                     setShowDropdown(false);
+                    setShowChangePassword(true);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-gray-400" />
+                  비밀번호 변경
+                </button>
+                <div className="my-1 border-t border-gray-100" />
+                <button
+                  onClick={() => {
+                    setShowDropdown(false);
                     onLogout();
                   }}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
@@ -239,6 +252,10 @@ export function Header({ adminName, onLogout, currentPage, onNavigate }: HeaderP
           )}
         </div>
       </div>
+
+      {showChangePassword && (
+        <ChangePasswordModal onClose={() => setShowChangePassword(false)} />
+      )}
     </header>
   );
 }
