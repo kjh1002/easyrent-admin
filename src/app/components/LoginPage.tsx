@@ -175,10 +175,16 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 <ShieldCheck className="w-4 h-4 text-[#335FFF]" />
                 2단계 인증 등록 — 최초 1회 필수
               </div>
-              <p className="text-[12px] text-gray-500 leading-relaxed">
-                인증 앱(Google Authenticator 등)으로 QR을 스캔하거나 키를 직접 입력한 뒤,
-                생성된 6자리 코드를 입력하세요.
-              </p>
+              <div className="rounded-lg bg-[#f5f7ff] border border-[#dbe3ff] p-3 text-[12px] text-gray-600 leading-relaxed space-y-1.5">
+                <p className="font-medium text-[#335FFF]">
+                  아래 순서대로 Google Authenticator 앱을 통해 2차 인증 등록을 완료해주세요.
+                </p>
+                <ol className="list-decimal list-inside space-y-1">
+                  <li>스마트폰에 <b>Google Authenticator</b> 앱을 설치하세요.</li>
+                  <li>앱에서 <b>+</b> → <b>QR 코드 스캔</b>으로 아래 QR을 스캔하세요. (스캔이 안 되면 아래 키를 직접 입력)</li>
+                  <li>앱에 표시된 <b>6자리 코드</b>를 아래 칸에 입력하고 <b>등록하고 로그인</b>을 누르세요.</li>
+                </ol>
+              </div>
               <div className="flex justify-center p-3 bg-white border border-gray-100 rounded-lg">
                 {otpAuthUrl && <QRCodeSVG value={otpAuthUrl} size={168} />}
               </div>
