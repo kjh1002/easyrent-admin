@@ -85,4 +85,31 @@ export interface Contract {
    * AUTO_FAILED = 수동 검수 대상(승인/반려 가능), AUTO_PASSED = AI 자동 승인.
    */
   reviewStage?: string;
+
+  // ── 검수 상세 모달용 사용자 입력 항목 (백엔드 AdminConsoleContractResponse 와 1:1) ──
+
+  /** 입금 은행명 */
+  landlordBankName?: string | null;
+  /** 예금주명 (임대인과 다를 수 있음) */
+  landlordDepositorName?: string | null;
+  /** 임대인 계좌번호 — 마스킹 값. 전체 값은 fetchLandlordAccount() 로만 조회(감사 로그 기록됨). */
+  landlordAccountMasked?: string | null;
+  /** 임대인 연락처 — 마스킹 값 */
+  landlordPhone?: string | null;
+  /** 상세주소 (예: 104동 102호) */
+  propertyAddressDetail?: string | null;
+  /** 주소 별칭 원값: home | store | etc */
+  propertyAddressAlias?: string | null;
+  /** 납부 유형: RECURRING(정기) | ONE_TIME(1회) */
+  paymentType?: string | null;
+  /** 정기 납부일 (1~28) */
+  paymentDay?: number | null;
+  /** 다음 납부 예정일 (yyyy-MM-dd) */
+  nextPaymentDate?: string | null;
+  /** 계약서 상 월세 (실제 청구 월세와 다를 수 있음). 미입력 시 null. */
+  contractRentAmount?: number | null;
+  /** 사업자 여부 */
+  isCorporate?: boolean | null;
+  /** 계약 연장 여부 */
+  isExtended?: boolean | null;
 }

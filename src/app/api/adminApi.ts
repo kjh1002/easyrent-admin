@@ -158,6 +158,27 @@ export function fetchContractFileUrl(contractId: string): Promise<ContractFileUr
   );
 }
 
+/** figma contract id("C00000001")에서 숫자 계약 ID 추출. */
+export function contractNumericId(figmaContractId: string): number {
+  const digits = figmaContractId.replace(/[^0-9]/g, '');
+  return digits ? parseInt(digits, 10) : NaN;
+}
+
+export interface LandlordAccountResponse {
+  accountNumber: string;
+}
+
+/**
+ * 임대인 계좌번호 전체 값 조회.
+ *
+ * 목록/부트스트랩 응답에는 마스킹 값(landlordAccountMasked)만 들어 있고, 전체 값은 이 API 로만 나간다.
+ * 호출 시 백엔드가 PII 열람 감사 로그(LANDLORD_ACCOUNT)를 남기므로 프론트에서 recordPiiAccess 를 중복 호출하지 않는다.
+ */
+export function fetchLandlordAccount(contractId: string): Promise<LandlordAccountResponse> {
+  const id = contractNumericId(contractId);
+  return api.get<LandlordAccountResponse>(`/admin/contracts/${id}/landlord-account`);
+}
+
 /** 계약 수동 검수 승인. 코멘트 선택. */
 export function approveContract(contractId: string, comment?: string): Promise<unknown> {
   return api.post(

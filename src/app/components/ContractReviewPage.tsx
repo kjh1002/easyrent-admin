@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Search, Eye, CheckCircle, XCircle, Clock, Download, FileText, AlertCircle, Maximize2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, Eye, CheckCircle, XCircle, Clock, Download, FileText, AlertCircle, Maximize2, ChevronLeft, ChevronRight, ShieldAlert } from 'lucide-react';
 import { mockMembers, mockContracts } from '../data/mockData';
-import { approveContract, rejectContract, fetchContractFileUrl } from '../api/adminApi';
+import { approveContract, rejectContract, fetchContractFileUrl, fetchLandlordAccount } from '../api/adminApi';
 import type { Contract, ContractStatus } from '../types';
 import * as XLSX from 'xlsx';
 import { Document, Page, pdfjs } from 'react-pdf';
@@ -20,6 +20,104 @@ const PDF_OPTIONS = {
   cMapPacked: true,
   standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjs.version}/standard_fonts/`,
 };
+
+/** 값이 비어 있으면 '-' 로 대체. 0 은 유효한 값이므로 살린다. */
+const orDash = (value: string | number | null | undefined): string =>
+  value === null || value === undefined || value === '' ? '-' : String(value);
+
+/** 주소 별칭 원값(home/store/etc) → 한글. 사용자 앱과 동일한 매핑. */
+const getAliasText = (alias?: string | null): string => {
+  switch (alias) {
+    case 'home': return '집';
+    case 'store': return '가게';
+    case 'etc': return '기타';
+    default: return alias || '-';
+  }
+};
+
+/** 납부 유형 → 한글. */
+const getPaymentTypeText = (type?: string | null): string => {
+  switch (type) {
+    case 'RECURRING': return '정기 결제 (매월 자동)';
+    case 'ONE_TIME': return '1회 결제';
+    default: return type || '-';
+  }
+};
+
+const getBooleanText = (value?: boolean | null): string => (value ? '예' : '아니오');
+
+/** 상세 정보 항목 — 라벨 + 값(없으면 '-'). */
+function DetailField({ label, value, className = '' }: { label: string; value: React.ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <label className="text-[11px] text-gray-400 uppercase tracking-wide">{label}</label>
+      <div className="text-[13px] text-gray-900 mt-1 break-keep">{value}</div>
+    </div>
+  );
+}
+
+/**
+ * 임대인 계좌번호 — 기본은 마스킹, '열람' 클릭 시 서버에서 전체 값을 받아 표시.
+ *
+ * 전체 계좌번호는 목록 응답에 없고 열람 API 로만 내려오며, 감사 로그는 그 API 가 서버에서 남긴다.
+ * (RevealGuard 와 달리 값을 새로 받아와야 해서 별도 컴포넌트. recordPiiAccess 중복 호출 금지.)
+ */
+function LandlordAccountField({ contractId, masked }: { contractId: string; masked?: string | null }) {
+  const [fullNumber, setFullNumber] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  if (!masked) {
+    return <DetailField label="계좌번호" value="-" />;
+  }
+
+  const handleReveal = async () => {
+    if (loading) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetchLandlordAccount(contractId);
+      setFullNumber(res.accountNumber);
+    } catch (e) {
+      const reason = e instanceof Error && e.message ? e.message : '잠시 후 다시 시도해주세요.';
+      setError(reason);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div>
+      <label className="text-[11px] text-gray-400 uppercase tracking-wide">계좌번호</label>
+      <div className="mt-1 flex items-center gap-2 flex-wrap">
+        <span className="text-[13px] text-gray-900 font-mono">{fullNumber ?? masked}</span>
+        {fullNumber ? (
+          <span className="flex items-center gap-1 text-[11px] text-gray-400">
+            <ShieldAlert className="w-3 h-3" />
+            열람 기록됨
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={handleReveal}
+            disabled={loading}
+            className="flex items-center gap-1 px-2 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-[11px] disabled:opacity-60"
+          >
+            <Eye className="w-3 h-3" />
+            {loading ? '불러오는 중…' : '열람'}
+          </button>
+        )}
+      </div>
+      {!fullNumber && (
+        <p className="flex items-center gap-1 text-[11px] text-gray-400 mt-1">
+          <ShieldAlert className="w-3 h-3" />
+          열람 시 감사 로그가 기록됩니다
+        </p>
+      )}
+      {error && <p className="text-[11px] text-red-500 mt-1">{error}</p>}
+    </div>
+  );
+}
 
 /** 백엔드 reviewedAt 포맷("yyyy-MM-dd HH:mm:ss")과 동일하게 현재 시각 문자열 생성. */
 function nowStamp(): string {
@@ -615,45 +713,88 @@ export function ContractReviewPage() {
                     <CheckCircle className="w-4 h-4 text-blue-500" />
                     상세 정보
                   </h3>
-                  <div className="bg-white rounded-lg border border-gray-200 p-5 space-y-5">
-                    <div className="grid grid-cols-2 gap-5">
-                      <div>
-                        <label className="text-[11px] text-gray-400 uppercase tracking-wide">계약 유형</label>
-                        <p className="text-[13px] text-gray-900 mt-1">{getContractTypeText(selectedContract.contractType)}</p>
-                      </div>
-                      <div>
-                        <label className="text-[11px] text-gray-400 uppercase tracking-wide">검수 상태</label>
-                        <div className="mt-1">{getStatusBadge(selectedContract.status, selectedContract.reviewStage)}</div>
-                      </div>
-                    </div>
-                    
-                    <div className="h-px bg-gray-100" />
+                  <div className="space-y-3">
+                    {/* 계약 정보 */}
+                    <div className="bg-white rounded-lg border border-gray-200 p-5 space-y-5">
+                      <p className="text-[12px] text-gray-500">계약 정보</p>
 
-                    <div className="grid grid-cols-2 gap-5">
-                      <div>
-                        <label className="text-[11px] text-gray-400 uppercase tracking-wide">임대인</label>
-                        <p className="text-[13px] text-gray-900 mt-1">{selectedContract.lessorName}</p>
+                      <div className="grid grid-cols-2 gap-5">
+                        <DetailField label="계약 유형" value={getContractTypeText(selectedContract.contractType)} />
+                        <DetailField
+                          label="검수 상태"
+                          value={getStatusBadge(selectedContract.status, selectedContract.reviewStage)}
+                        />
                       </div>
-                      <div>
-                        <label className="text-[11px] text-gray-400 uppercase tracking-wide">임차인</label>
-                        <p className="text-[13px] text-gray-900 mt-1">{selectedContract.lesseeName}</p>
-                      </div>
-                    </div>
 
-                    <div className="bg-gray-50 p-3 rounded-md space-y-2">
-                      <div className="flex justify-between items-center">
-                        <span className="text-[12px] text-gray-500">월세</span>
-                        <span className="text-[13px] text-gray-900">{selectedContract.monthlyRent.toLocaleString()}원</span>
+                      <div className="h-px bg-gray-100" />
+
+                      <div className="grid grid-cols-2 gap-5">
+                        <DetailField label="임대인" value={orDash(selectedContract.lessorName)} />
+                        <DetailField label="임차인" value={orDash(selectedContract.lesseeName)} />
                       </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-[12px] text-gray-500">관리비</span>
-                        <span className="text-[13px] text-gray-900">{selectedContract.managementFee.toLocaleString()}원</span>
+
+                      <DetailField label="주소" value={orDash(selectedContract.propertyAddress)} />
+
+                      <div className="grid grid-cols-2 gap-5">
+                        <DetailField label="상세주소" value={orDash(selectedContract.propertyAddressDetail)} />
+                        <DetailField label="주소 별칭" value={getAliasText(selectedContract.propertyAddressAlias)} />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-5">
+                        <DetailField label="사업자 여부" value={getBooleanText(selectedContract.isCorporate)} />
+                        <DetailField label="계약 연장 여부" value={getBooleanText(selectedContract.isExtended)} />
                       </div>
                     </div>
 
-                    <div>
-                      <label className="text-[11px] text-gray-400 uppercase tracking-wide">주소</label>
-                      <p className="text-[13px] text-gray-900 mt-1 break-keep">{selectedContract.propertyAddress}</p>
+                    {/* 입금 정보 */}
+                    <div className="bg-white rounded-lg border border-gray-200 p-5 space-y-5">
+                      <p className="text-[12px] text-gray-500">입금 정보</p>
+
+                      <div className="grid grid-cols-2 gap-5">
+                        <DetailField label="입금 은행" value={orDash(selectedContract.landlordBankName)} />
+                        <DetailField label="예금주" value={orDash(selectedContract.landlordDepositorName)} />
+                      </div>
+
+                      <LandlordAccountField
+                        key={selectedContract.id}
+                        contractId={selectedContract.id}
+                        masked={selectedContract.landlordAccountMasked}
+                      />
+
+                      <DetailField label="임대인 연락처" value={orDash(selectedContract.landlordPhone)} />
+                    </div>
+
+                    {/* 납부 정보 */}
+                    <div className="bg-white rounded-lg border border-gray-200 p-5 space-y-5">
+                      <p className="text-[12px] text-gray-500">납부 정보</p>
+
+                      <div className="bg-gray-50 p-3 rounded-md space-y-2">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[12px] text-gray-500">월세</span>
+                          <span className="text-[13px] text-gray-900">{selectedContract.monthlyRent.toLocaleString()}원</span>
+                        </div>
+                        {/* 계약서상 월세는 실제 청구 월세와 다를 때만 입력되므로 있을 때만 노출. */}
+                        {selectedContract.contractRentAmount != null && (
+                          <div className="flex justify-between items-center">
+                            <span className="text-[12px] text-gray-500">계약서상 월세</span>
+                            <span className="text-[13px] text-gray-900">{selectedContract.contractRentAmount.toLocaleString()}원</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between items-center">
+                          <span className="text-[12px] text-gray-500">관리비</span>
+                          <span className="text-[13px] text-gray-900">{selectedContract.managementFee.toLocaleString()}원</span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-5">
+                        <DetailField label="납부 유형" value={getPaymentTypeText(selectedContract.paymentType)} />
+                        <DetailField
+                          label="납부일"
+                          value={selectedContract.paymentDay ? `매월 ${selectedContract.paymentDay}일` : '-'}
+                        />
+                      </div>
+
+                      <DetailField label="다음 납부 예정일" value={orDash(selectedContract.nextPaymentDate)} />
                     </div>
                   </div>
 
