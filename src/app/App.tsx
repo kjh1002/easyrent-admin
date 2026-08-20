@@ -4,20 +4,9 @@ import { AdminLayout } from './components/AdminLayout';
 import { AUTH_EXPIRED_EVENT } from './api/client';
 import { adminLogout } from './api/adminApi';
 import { loadAdminData } from './data/mockData';
-import easyrentLogo from './assets/brand-easyrent.png';
-
-// 화이트라벨: easyrent 빌드면 브라우저 탭 제목/파비콘을 이지렌트로 교체. (기본 제때는 index.html 값 유지)
-if (import.meta.env.VITE_BRAND === 'easyrent') {
-  document.title = '이지렌트 Admin';
-  let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
-  if (!link) {
-    link = document.createElement('link');
-    link.rel = 'icon';
-    document.head.appendChild(link);
-  }
-  link.type = 'image/png';
-  link.href = easyrentLogo;
-}
+// 탭 제목/파비콘은 index.html 에 정적으로 박아둔다(이 레포는 이지렌트 전용 빌드).
+// 과거에는 여기서 런타임에 교체했는데, HTML 파싱 시점에는 옛 제목이 먼저 보이고
+// 번들 실행 후에야 바뀌어 새로고침마다 제목이 깜빡였다.
 
 export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
