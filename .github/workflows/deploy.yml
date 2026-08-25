@@ -45,7 +45,7 @@ jobs:
       # 링크 교체(ln -sfn + mv -T)는 원자적이라 중간 상태가 노출되지 않고, 실패 시 이전 릴리스가 그대로 서빙된다.
       - name: Deploy (원자적 릴리스 교체)
         env:
-          SSH_OPTS: -i ~/.ssh/lb.key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts
+          SSH_OPTS: -i ~/.ssh/lb.key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts
           TARGET: ubuntu@203.0.113.10
           BASE: ~/easyrent-lb/html_slp_admin
         run: |
@@ -77,7 +77,7 @@ jobs:
       # 교체 후 실제 서빙이 정상인지 확인하고, 실패하면 이전 릴리스로 되돌린다.
       - name: Verify & rollback on failure
         env:
-          SSH_OPTS: -i ~/.ssh/lb.key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts
+          SSH_OPTS: -i ~/.ssh/lb.key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts
           TARGET: ubuntu@203.0.113.10
           BASE: ~/easyrent-lb/html_slp_admin
           HEALTH_URL: https://admin.easyrent.example.com
