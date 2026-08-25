@@ -1,7 +1,7 @@
 {
-  "name": "@figma/my-make-file",
+  "name": "easyrent-admin-frontend",
   "private": true,
-  "version": "0.0.1",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "build": "vite build",
@@ -91,5 +91,6 @@
     }
   },
   "readme": "ERROR: No README data found!",
-  "_id": "@figma/my-make-file@0.0.1"
+  "_id": "@figma/my-make-file@0.0.1",
+  "description": "이지렌트 관리자 콘솔"
 }

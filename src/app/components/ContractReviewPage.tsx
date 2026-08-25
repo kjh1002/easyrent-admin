@@ -278,7 +278,7 @@ export function ContractReviewPage() {
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '계약서검수내역');
-    XLSX.writeFile(wb, `제때_계약서검수_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.writeFile(wb, `이지렌트_계약서검수_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
   const getStatusText = (status: ContractStatus): string => {

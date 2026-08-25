@@ -84,7 +84,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
       <div className="flex items-end justify-between">
         <div>
           <h1 className="text-[22px] text-gray-900 tracking-[-0.3px]">대시보드</h1>
-          <p className="text-[13px] text-gray-400 mt-1">제때 서비스의 핵심 지표를 한눈에 확인하세요.</p>
+          <p className="text-[13px] text-gray-400 mt-1">이지렌트 서비스의 핵심 지표를 한눈에 확인하세요.</p>
         </div>
         <span className="text-[13px] text-gray-400">
           {new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })}

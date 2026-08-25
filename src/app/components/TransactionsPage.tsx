@@ -43,7 +43,7 @@ export function TransactionsPage() {
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '거래내역');
-    XLSX.writeFile(wb, `제때_거래내역_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.writeFile(wb, `이지렌트_거래내역_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
   const getStatusText = (status: string): string => {
