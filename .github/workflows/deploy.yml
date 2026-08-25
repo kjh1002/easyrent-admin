@@ -82,12 +82,15 @@ jobs:
           SSH_OPTS: -i ~/.ssh/lb.key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts
           TARGET: ubuntu@203.0.113.10
           BASE: ~/easyrent-lb/html_slp_admin
-          HEALTH_URL: https://admin.easyrent.example.com
+          HEALTH_HOST: admin.easyrent.example.com
         run: |
           DIR="${BASE#~/}"; DIR="${DIR#\~/}"
-          code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "$HEALTH_URL" || echo 000)
+          # 검증은 LB 안에서 한다. 외부에서 오는 요청은 접근 제한에 걸려(403) 배포 성패와
+          # 무관한 실패가 나기 때문이다. 여기서 보려는 건 "nginx 가 새 릴리스를 서빙하는가" 다.
+          code=$(ssh $SSH_OPTS "$TARGET" \
+            "curl -s -o /dev/null -w '%{http_code}' -m 10 -k -H 'Host: $HEALTH_HOST' https://127.0.0.1/" || echo 000)
           if [ "$code" = "200" ]; then
-            echo "검증 성공: $HEALTH_URL → $code"
+            echo "검증 성공: $HEALTH_HOST → $code"
             exit 0
           fi
           echo "검증 실패($code). 이전 릴리스로 롤백합니다." >&2
