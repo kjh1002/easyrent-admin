@@ -51,21 +51,23 @@ jobs:
         run: |
           set -e
           REL="r$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}"
+          # 원격 셸은 따옴표 안의 ~ 를 확장하지 않는다. 홈 기준 상대경로로 바꿔 쓴다.
+          DIR="${BASE#~/}"; DIR="${DIR#\~/}"
 
           # 1) 새 릴리스 디렉터리로 업로드(서빙 중인 current 는 건드리지 않는다)
-          ssh $SSH_OPTS "$TARGET" "mkdir -p '$BASE/releases/$REL'"
-          rsync -az -e "ssh $SSH_OPTS" build/ "$TARGET:$BASE/releases/$REL/"
+          ssh $SSH_OPTS "$TARGET" "mkdir -p '$DIR/releases/$REL'"
+          rsync -az -e "ssh $SSH_OPTS" build/ "$TARGET:$DIR/releases/$REL/"
 
           # 2) 업로드 검증 — index.html 이 없으면 교체하지 않는다
-          ssh $SSH_OPTS "$TARGET" "test -s '$BASE/releases/$REL/index.html'" || {
+          ssh $SSH_OPTS "$TARGET" "test -s '$DIR/releases/$REL/index.html'" || {
             echo "업로드된 릴리스에 index.html 이 없습니다. current 를 교체하지 않고 중단합니다." >&2
-            ssh $SSH_OPTS "$TARGET" "rm -rf '$BASE/releases/$REL'"
+            ssh $SSH_OPTS "$TARGET" "rm -rf '$DIR/releases/$REL'"
             exit 1
           }
 
           # 3) 원자적 교체 + 이전 릴리스 기록(롤백용)
           ssh $SSH_OPTS "$TARGET" "
-            cd '$BASE'
+            cd '$DIR'
             prev=\$(readlink current || true)
             ln -sfn 'releases/$REL' current.new && mv -T current.new current
             echo \"\$prev\" > .previous-release
@@ -82,6 +84,7 @@ jobs:
           BASE: ~/easyrent-lb/html_slp_admin
           HEALTH_URL: https://admin.easyrent.example.com
         run: |
+          DIR="${BASE#~/}"; DIR="${DIR#\~/}"
           code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "$HEALTH_URL" || echo 000)
           if [ "$code" = "200" ]; then
             echo "검증 성공: $HEALTH_URL → $code"
@@ -89,7 +92,7 @@ jobs:
           fi
           echo "검증 실패($code). 이전 릴리스로 롤백합니다." >&2
           ssh $SSH_OPTS "$TARGET" "
-            cd '$BASE'
+            cd '$DIR'
             prev=\$(cat .previous-release 2>/dev/null || true)
             if [ -n \"\$prev\" ] && [ -d \"\$prev\" ]; then
               ln -sfn \"\$prev\" current.new && mv -T current.new current
