@@ -30,12 +30,21 @@ jobs:
           printf '%s\n' "${{ secrets.DEPLOY_LB_KEY }}" > ~/.ssh/lb.key
           chmod 600 ~/.ssh/lb.key
 
+          # 서버 신원 검증용 호스트 키. 없거나 서버 키가 바뀌면 배포는 접속 단계에서 멈춘다.
+          # 서버 재구축으로 호스트 키가 바뀌면 DEPLOY_KNOWN_HOSTS 시크릿을 갱신할 것.
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          if [ ! -s ~/.ssh/known_hosts ]; then
+            echo "DEPLOY_KNOWN_HOSTS 시크릿이 비어 있습니다. 호스트 키 검증 없이 배포하지 않습니다." >&2
+            exit 1
+          fi
+
       - name: Deploy build → LB html_slp_admin
         run: |
           rsync -az --delete \
-            -e "ssh -i ~/.ssh/lb.key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null" \
+            -e "ssh -i ~/.ssh/lb.key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts" \
             build/ ubuntu@203.0.113.10:~/easyrent-lb/html_slp_admin/
 
       - name: Cleanup
         if: always()
-        run: rm -f ~/.ssh/lb.key
+        run: rm -f ~/.ssh/lb.key ~/.ssh/known_hosts
