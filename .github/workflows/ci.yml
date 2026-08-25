@@ -1,0 +1,45 @@
+name: CI
+
+# PR 에서 빌드가 깨지는지 먼저 확인한다.
+# develop 에 머지되면 곧바로 운영 배포로 이어지므로, 특히 의존성 업데이트(Dependabot) PR 이
+# 번들을 깨뜨리지 않는지 여기서 잡는 것이 목적이다.
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+# 같은 PR 에 새 커밋이 오면 이전 실행은 취소한다.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # package-lock.json 과 정확히 일치하는 트리를 설치한다(lock 불일치면 여기서 실패).
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # 빌드 산출물이 실제로 생성됐는지 확인한다(스크립트가 조용히 통과하는 경우 방지).
+      - name: Verify build output
+        run: |
+          out=""
+          for d in dist build; do
+            if [ -d "$d" ] && [ -n "$(ls -A "$d" 2>/dev/null)" ]; then out="$d"; break; fi
+          done
+          if [ -z "$out" ]; then
+            echo "빌드 산출물 디렉터리가 비어 있습니다(dist/ build/ 확인)."
+            exit 1
+          fi
+          echo "빌드 산출물: $out ($(du -sh "$out" | cut -f1))"
