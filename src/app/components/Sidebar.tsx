@@ -4,8 +4,6 @@ import type { PageType } from './AdminLayout';
 import svgPaths from '../imports/svg-1gdbnbe3zj';
 import easyrentLogo from '../assets/brand-easyrent.png';
 
-// 화이트라벨: VITE_BRAND=easyrent 면 이지렌트 로고, 기본(미설정)은 제때.
-const BRAND = import.meta.env.VITE_BRAND as string | undefined;
 
 interface SidebarProps {
   currentPage: PageType;
@@ -31,27 +29,11 @@ export function Sidebar({ currentPage, onPageChange, isCollapsed, onToggleCollap
       {/* 로고 */}
       <div className={`h-14 flex items-center ${isCollapsed ? 'justify-center px-0' : 'px-5'} border-b border-white/[0.08] flex-shrink-0`}>
         <div className="flex items-center gap-2.5">
-          {BRAND === 'easyrent' ? (
-            <>
-              <div className="w-7 h-7 rounded-lg flex-shrink-0 overflow-hidden bg-white flex items-center justify-center">
-                <img src={easyrentLogo} alt="이지렌트" className="w-full h-full object-contain" />
-              </div>
-              {!isCollapsed && (
-                <span className="text-white text-[15px] tracking-tight whitespace-nowrap">이지렌트 Admin</span>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="w-7 h-7 bg-[#335FFF] rounded-lg flex items-center justify-center flex-shrink-0 relative overflow-hidden">
-                <svg className="absolute inset-0 w-full h-full" viewBox="0 0 290 290" fill="none">
-                  <rect fill="#335FFF" width="290" height="290" rx="57" />
-                  <path d={svgPaths.p3ad87180} fill="white" />
-                </svg>
-              </div>
-              {!isCollapsed && (
-                <span className="text-white text-[15px] tracking-tight whitespace-nowrap">제때</span>
-              )}
-            </>
+          <div className="w-7 h-7 rounded-lg flex-shrink-0 overflow-hidden bg-white flex items-center justify-center">
+            <img src={easyrentLogo} alt="이지렌트" className="w-full h-full object-contain" />
+          </div>
+          {!isCollapsed && (
+            <span className="text-white text-[15px] tracking-tight whitespace-nowrap">이지렌트 Admin</span>
           )}
         </div>
       </div>

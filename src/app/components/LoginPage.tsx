@@ -5,9 +5,6 @@ import easyrentLogo from '../assets/brand-easyrent.png';
 import { QRCodeSVG } from 'qrcode.react';
 import { adminLogin, adminVerifyOtp, adminSetup2faFirst, adminEnable2faFirst } from '../api/adminApi';
 
-// 화이트라벨: VITE_BRAND=easyrent 면 이지렌트, 기본은 제때.
-const BRAND = import.meta.env.VITE_BRAND as string | undefined;
-const IS_EASYRENT = BRAND === 'easyrent';
 
 interface LoginPageProps {
   onLogin: (name: string) => void;
@@ -103,19 +100,10 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       <div className="w-full max-w-sm">
         {/* 로고 */}
         <div className="text-center mb-8">
-          {IS_EASYRENT ? (
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl mb-4 overflow-hidden bg-white border border-gray-100">
+                      <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl mb-4 overflow-hidden bg-white border border-gray-100">
               <img src={easyrentLogo} alt="이Z렌트" className="w-full h-full object-contain" />
             </div>
-          ) : (
-            <div className="inline-flex items-center justify-center w-14 h-14 bg-[#335FFF] rounded-xl mb-4 relative overflow-hidden">
-              <svg className="absolute inset-0 w-full h-full" viewBox="0 0 290 290" fill="none">
-                <rect fill="#335FFF" width="290" height="290" rx="57" />
-                <path d={svgPaths.p3ad87180} fill="white" />
-              </svg>
-            </div>
-          )}
-          <h1 className="text-[22px] text-gray-900 tracking-tight">{IS_EASYRENT ? '이지렌트 Admin' : '제때'}</h1>
+          <h1 className="text-[22px] text-gray-900 tracking-tight">이지렌트 Admin</h1>
           <p className="text-[13px] text-gray-400 mt-1">관리자 로그인</p>
         </div>
 
@@ -260,7 +248,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
         </div>
 
         <p className="text-center text-[11px] text-gray-400 mt-5">
-          &copy; 2026 {IS_EASYRENT ? '이지렌트' : '제때'}. All rights reserved.
+          &copy; 2026 이지렌트. All rights reserved.
         </p>
       </div>
     </div>
