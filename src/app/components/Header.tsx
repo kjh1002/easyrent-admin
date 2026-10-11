@@ -3,6 +3,7 @@ import { Bell, LogOut, ChevronDown, FileText, CreditCard, UserPlus, AlertCircle,
 import type { PageType } from '../types';
 import { fetchAdminNotifications, type AdminNotification } from '../api/adminApi';
 import { ChangePasswordModal } from './ChangePasswordModal';
+import { SessionTimer } from './SessionTimer';
 
 type Notification = AdminNotification;
 
@@ -127,6 +128,8 @@ export function Header({ adminName, onLogout, currentPage, onNavigate }: HeaderP
       </div>
 
       <div className="flex items-center gap-4">
+        <SessionTimer onExpire={onLogout} />
+
         {/* 알림 */}
         <div className="relative" ref={notifRef}>
           <button

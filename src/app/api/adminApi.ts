@@ -82,6 +82,18 @@ export function adminLogout(): Promise<unknown> {
   return api.post('/admin/auth/logout');
 }
 
+/** 현재 로그인 세션 만료 시각(epoch ms). */
+export async function fetchAdminSessionExpiresAt(): Promise<number> {
+  const me = await api.get<{ sessionExpiresAt: number }>('/admin/auth/me');
+  return me.sessionExpiresAt;
+}
+
+/** 로그인 연장 — 남은 시간을 다시 1시간으로. 새 만료 시각(epoch ms) 반환. */
+export async function extendAdminSession(): Promise<number> {
+  const res = await api.post<{ sessionExpiresAt: number }>('/admin/auth/extend');
+  return res.sessionExpiresAt;
+}
+
 /**
  * 관리자 비밀번호 변경. (인증 필요 — httpOnly 쿠키 자동 첨부)
  *
