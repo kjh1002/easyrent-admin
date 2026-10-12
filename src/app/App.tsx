@@ -84,14 +84,22 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="bg-white border border-red-200 rounded-xl p-6 max-w-md text-center">
-          <p className="text-red-600 text-[14px] mb-3">관리자 데이터 로드 실패</p>
+          <p className="text-red-600 text-[14px] mb-3">관리자 데이터를 불러오지 못했습니다</p>
           <p className="text-[12px] text-gray-500 mb-4">{dataError}</p>
-          <button
-            onClick={handleLogout}
-            className="px-4 py-2 bg-gray-900 text-white rounded-lg text-[13px]"
-          >
-            다시 로그인
-          </button>
+          <div className="flex justify-center gap-2">
+            <button
+              onClick={() => setDataError(null)}
+              className="px-4 py-2 bg-gray-900 text-white rounded-lg text-[13px]"
+            >
+              다시 시도
+            </button>
+            <button
+              onClick={handleLogout}
+              className="px-4 py-2 border border-gray-200 text-gray-600 rounded-lg text-[13px]"
+            >
+              다시 로그인
+            </button>
+          </div>
         </div>
       </div>
     );

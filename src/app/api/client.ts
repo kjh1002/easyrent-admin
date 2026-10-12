@@ -30,7 +30,11 @@ export class ApiError extends Error {
 
 /** 응답 본문(JSON ErrorResponse 우선)에서 사람이 읽을 메시지를 뽑아 ApiError 로 변환. */
 function buildApiError(status: number, text: string): ApiError {
-  let message = `요청 처리 중 오류가 발생했습니다. (${status})`;
+  // 502/503/504 는 대개 배포·재시작 중인 nginx 의 HTML 응답 — 본문은 사용자에게 보여주지 않는다.
+  let message =
+    status >= 502 && status <= 504
+      ? '서버가 잠시 응답하지 않습니다. 잠시 후 다시 시도해 주세요.'
+      : `요청 처리 중 오류가 발생했습니다. (${status})`;
   let code: string | undefined;
   let body: any;
   if (text) {
@@ -41,7 +45,7 @@ function buildApiError(status: number, text: string): ApiError {
       }
       if (body && typeof body.error === 'string') code = body.error;
     } catch {
-      message = text.slice(0, 200);
+      /* JSON 이 아닌 본문(HTML 에러 페이지 등)은 노출하지 않는다 */
     }
   }
   return new ApiError(status, message, code, body);
@@ -59,12 +63,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (res.status === 401 || res.status === 403) {
     notifyAuthExpired();
-    const text = await res.text().catch(() => '');
-    throw new Error(`API ${res.status}: ${text}`);
+    throw buildApiError(res.status, await res.text().catch(() => ''));
   }
   if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`API ${res.status}: ${text}`);
+    throw buildApiError(res.status, await res.text().catch(() => ''));
   }
   const text = await res.text();
   return text ? JSON.parse(text) : ({} as T);
