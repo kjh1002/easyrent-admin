@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Download, CreditCard, FileSpreadsheet } from 'lucide-react';
 import { mockMembers, mockTransactions } from '../data/mockData';
-import type { Transaction } from '../types';
+import { transferStatus, type Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
 import { fetchTransferSheet } from '../api/adminApi';
@@ -59,7 +59,7 @@ export function TransactionsPage() {
       member?.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       transaction.cardNumber.toLowerCase().includes(searchTerm.toLowerCase());
     
-    const matchesStatus = statusFilter === 'all' || transaction.status === statusFilter;
+    const matchesStatus = statusFilter === 'all' || transferStatus(transaction) === statusFilter;
     const matchesType = typeFilter === 'all' || transaction.type === typeFilter;
     
     return matchesSearch && matchesStatus && matchesType;
@@ -74,7 +74,7 @@ export function TransactionsPage() {
         '회원명': member?.name || '-',
         '거래유형': tx.type === 'payment' ? '결제' : '환불',
         '금액': tx.amount.toLocaleString() + '원',
-        '상태': getStatusText(tx.status),
+        '상태': getStatusText(transferStatus(tx)),
         '카드번호': tx.cardNumber,
         '메모': tx.memo || ''
       };
@@ -88,7 +88,7 @@ export function TransactionsPage() {
 
   const getStatusText = (status: string): string => {
     switch (status) {
-      case 'completed': return '완료';
+      case 'completed': return '송금 완료';
       case 'pending': return '대기중';
       case 'failed': return '실패';
       case 'transfer_pending': return '송금대기';
@@ -105,7 +105,7 @@ export function TransactionsPage() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
-        return <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded text-[12px]">완료</span>;
+        return <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded text-[12px]">송금 완료</span>;
       case 'pending':
         return <span className="px-2 py-0.5 bg-amber-50 text-amber-600 rounded text-[12px]">대기중</span>;
       case 'failed':
@@ -140,7 +140,7 @@ export function TransactionsPage() {
     { id: 'inspection_pending', label: '검수대기' },
     { id: 'transfer_pending', label: '송금대기' },
     { id: 'transferring', label: '송금중' },
-    { id: 'completed', label: '완료' },
+    { id: 'completed', label: '송금 완료' },
     { id: 'pending', label: '대기중' },
     { id: 'failed', label: '실패' },
     { id: 'cancelled', label: '취소됨' },
@@ -169,7 +169,7 @@ export function TransactionsPage() {
           <p className="text-[24px] text-gray-900 tracking-tight">{filteredTransactions.length}<span className="text-[14px] text-gray-400 ml-0.5">건</span></p>
         </div>
         <div className="bg-white rounded-xl border border-gray-200/80 p-5">
-          <p className="text-[12px] text-gray-400 mb-1">완료된 거래 금액</p>
+          <p className="text-[12px] text-gray-400 mb-1">결제 완료 금액</p>
           <p className="text-[24px] text-blue-600 tracking-tight">{totalAmount.toLocaleString()}<span className="text-[14px] text-gray-400 ml-0.5">원</span></p>
         </div>
         <div className="bg-white rounded-xl border border-gray-200/80 p-5">
@@ -222,7 +222,7 @@ export function TransactionsPage() {
                   const isActive = statusFilter === tab.id;
                   // 뱃지 수는 현재 켜진 유형 필터를 반영 — 클릭 시 실제 보이는 행 수와 일치.
                   const count = mockTransactions.filter(t =>
-                    (tab.id === 'all' || t.status === tab.id) &&
+                    (tab.id === 'all' || transferStatus(t) === tab.id) &&
                     (typeFilter === 'all' || t.type === typeFilter)
                   ).length;
                   return (
@@ -252,7 +252,7 @@ export function TransactionsPage() {
                 // 뱃지 수는 현재 켜진 상태 필터를 반영 — 클릭 시 실제 보이는 행 수와 일치.
                 const count = mockTransactions.filter(t =>
                   (tab.id === 'all' || t.type === tab.id) &&
-                  (statusFilter === 'all' || t.status === statusFilter)
+                  (statusFilter === 'all' || transferStatus(t) === statusFilter)
                 ).length;
                 return (
                   <button
@@ -301,7 +301,7 @@ export function TransactionsPage() {
                       onClick={() => setSelectedTransaction(transaction)}
                     >
                       <td className="pl-5 py-3.5" onClick={(e) => e.stopPropagation()}>
-                        {transaction.canCompleteTransfer && !transaction.transferCompleted && (
+                        {['transfer_pending', 'transferring'].includes(transferStatus(transaction)) && (
                           <input
                             type="checkbox"
                             aria-label="복수이체 양식에 추가"
@@ -343,7 +343,7 @@ export function TransactionsPage() {
                         </span>
                       </td>
                       <td className="px-5 py-3.5">
-                        {getStatusBadge(transaction.status)}
+                        {getStatusBadge(transferStatus(transaction))}
                       </td>
                     </tr>
                   );

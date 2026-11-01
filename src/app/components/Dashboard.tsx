@@ -161,7 +161,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                           ? 'bg-amber-50 text-amber-600'
                           : 'bg-red-50 text-red-600'
                       }`}>
-                        {transaction.status === 'completed' ? '완료' : transaction.status === 'pending' ? '대기' : '실패'}
+                        {transaction.status === 'completed' ? '결제 완료' : transaction.status === 'pending' ? '대기' : '실패'}
                       </span>
                     </div>
                   </button>

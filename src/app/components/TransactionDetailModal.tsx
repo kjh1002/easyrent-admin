@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, AlertCircle, ChevronRight, Upload, FileText, CheckCircle2, Loader2 } from 'lucide-react';
-import type { Transaction } from '../types';
+import { transferStatus, type Transaction } from '../types';
 import { mockMembers } from '../data/mockData';
 import {
   cancelTransaction,
@@ -176,7 +176,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
-        return <span className="bg-blue-50 px-3 py-1.5 rounded-md text-blue-600 text-[13px]">결제 완료</span>;
+        return <span className="bg-blue-50 px-3 py-1.5 rounded-md text-blue-600 text-[13px]">송금 완료</span>;
       case 'pending':
         return <span className="bg-amber-50 px-3 py-1.5 rounded-md text-amber-600 text-[13px]">결제 대기</span>;
       case 'failed':
@@ -233,7 +233,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                   <p className="text-[12px] text-gray-400 mb-1">총 결제 금액</p>
                   <p className="text-[28px] text-gray-900 tracking-tight">{transaction.amount.toLocaleString()}원</p>
                 </div>
-                {getStatusBadge(transaction.status)}
+                {getStatusBadge(transferStatus(transaction))}
               </div>
               <div className="flex items-center gap-4 text-[13px] text-gray-500">
                 <span>회원코드: <span className="text-gray-700 font-mono">{transaction.memberCode}</span></span>

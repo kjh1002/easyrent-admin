@@ -21,6 +21,13 @@ export interface Member {
   withdrawalDate?: string;
 }
 
+export const transferStatus = (tx: Transaction): Transaction['status'] => {
+  if (tx.type === 'refund') return 'cancelled';
+  if (tx.status !== 'completed') return tx.status;
+  if (tx.transferCompleted) return 'completed';
+  return tx.canCompleteTransfer ? 'transferring' : 'transfer_pending';
+};
+
 export interface Transaction {
   id: string;
   memberCode: string;
