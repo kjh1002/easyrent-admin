@@ -138,7 +138,6 @@ export function TransactionsPage() {
     { id: 'registering', label: '등록중' },
     { id: 'unpaid', label: '미결제' },
     { id: 'inspection_pending', label: '검수대기' },
-    { id: 'transfer_pending', label: '송금대기' },
     { id: 'transferring', label: '송금중' },
     { id: 'completed', label: '송금 완료' },
     { id: 'pending', label: '대기중' },
@@ -301,7 +300,7 @@ export function TransactionsPage() {
                       onClick={() => setSelectedTransaction(transaction)}
                     >
                       <td className="pl-5 py-3.5" onClick={(e) => e.stopPropagation()}>
-                        {['transfer_pending', 'transferring'].includes(transferStatus(transaction)) && (
+                        {transferStatus(transaction) === 'transferring' && (
                           <input
                             type="checkbox"
                             aria-label="복수이체 양식에 추가"
