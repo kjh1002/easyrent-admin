@@ -301,6 +301,7 @@ export function ContractReviewPage() {
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const docs = selectedContract ? contractDocs(selectedContract) : [];
 
   React.useEffect(() => {
@@ -373,6 +374,33 @@ export function ContractReviewPage() {
       const message = e instanceof Error && e.message ? e.message : '다시 시도해주세요.';
       alert(`계약 삭제에 실패했습니다.\n${message}`);
     }
+  };
+
+  const toggleChecked = (contractId: string) =>
+    setCheckedIds(prev =>
+      prev.includes(contractId) ? prev.filter(id => id !== contractId) : [...prev, contractId],
+    );
+
+  const handleBulkDelete = async () => {
+    const reason = prompt(`선택한 계약 ${checkedIds.length}건을 삭제합니다. 삭제 사유를 입력해주세요.`)?.trim();
+    if (!reason) return;
+    const deleted: string[] = [];
+    const failed: string[] = [];
+    for (const contractId of checkedIds) {
+      try {
+        await deleteContract(contractId, reason);
+        deleted.push(contractId);
+      } catch (e) {
+        failed.push(`${contractId}: ${e instanceof Error && e.message ? e.message : '삭제 실패'}`);
+      }
+    }
+    setContracts(prev => prev.filter(contract => !deleted.includes(contract.id)));
+    setCheckedIds(failed.length ? checkedIds.filter(id => !deleted.includes(id)) : []);
+    alert(
+      failed.length
+        ? `${deleted.length}건 삭제, ${failed.length}건 실패\n${failed.join('\n')}`
+        : `${deleted.length}건을 삭제했습니다.`,
+    );
   };
 
   const handleReject = async (contractId: string) => {
@@ -598,6 +626,14 @@ export function ContractReviewPage() {
               />
             </div>
             <button
+              onClick={handleBulkDelete}
+              disabled={checkedIds.length === 0}
+              className="flex items-center gap-1.5 px-3 py-2 bg-white border border-red-200 text-red-600 rounded-lg hover:bg-red-50 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              선택 삭제 ({checkedIds.length})
+            </button>
+            <button
               onClick={handleExport}
               className="flex items-center gap-1.5 px-3 py-2 bg-[#217346] text-white rounded-lg hover:bg-[#1a5c38] transition-colors text-[13px] whitespace-nowrap"
             >
@@ -619,6 +655,22 @@ export function ContractReviewPage() {
             <table className="w-full min-w-[1100px]">
               <thead>
                 <tr className="border-b border-gray-100">
+                  <th className="pl-5 py-3 w-8">
+                    <input
+                      type="checkbox"
+                      aria-label="현재 페이지 전체 선택"
+                      checked={pagedContracts.length > 0 && pagedContracts.every(c => checkedIds.includes(c.id))}
+                      onChange={(e) => {
+                        const pageIds = pagedContracts.map(c => c.id);
+                        setCheckedIds(prev =>
+                          e.target.checked
+                            ? [...new Set([...prev, ...pageIds])]
+                            : prev.filter(id => !pageIds.includes(id)),
+                        );
+                      }}
+                      className="w-4 h-4 accent-gray-900 cursor-pointer"
+                    />
+                  </th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider w-[160px]">제출 정보</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider w-[130px]">회원</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">계약 정보</th>
@@ -632,6 +684,15 @@ export function ContractReviewPage() {
                   const member = mockMembers.find(m => m.code === contract.memberCode);
                   return (
                     <tr key={contract.id} className="hover:bg-gray-50/50 transition-colors">
+                      <td className="pl-5 py-3.5">
+                        <input
+                          type="checkbox"
+                          aria-label="계약 선택"
+                          checked={checkedIds.includes(contract.id)}
+                          onChange={() => toggleChecked(contract.id)}
+                          className="w-4 h-4 accent-gray-900 cursor-pointer"
+                        />
+                      </td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         <div>
                           <div className="text-[13px] text-gray-900">{contract.submittedAt.split(' ')[0]}</div>
