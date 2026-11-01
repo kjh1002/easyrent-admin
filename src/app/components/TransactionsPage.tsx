@@ -4,7 +4,7 @@ import { mockMembers, mockTransactions } from '../data/mockData';
 import { transferStatus, type Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
-import { fetchTransferSheet } from '../api/adminApi';
+import { fetchTransferSheet, recordExport } from '../api/adminApi';
 
 const TRANSFER_SHEET_MAX = 10;
 
@@ -41,7 +41,14 @@ export function TransactionsPage() {
         if (!bank) throw new Error(`양식 은행 목록에 없는 은행 코드입니다: ${item.bankCode} (${item.accountHolder})`);
         return [bank, item.accountNumber, item.accountHolder, item.amount, item.merchantName, item.receiverContent, item.clientNote];
       });
-      XLSX.utils.sheet_add_aoa(wb.Sheets['양식'], rows, { origin: 'A3' });
+      const ws = wb.Sheets['양식'];
+      XLSX.utils.sheet_add_aoa(ws, rows, { origin: 'A3' });
+      const lastRow = 2 + rows.length;
+      Object.keys(ws)
+        .filter(key => !key.startsWith('!') && XLSX.utils.decode_cell(key).r >= lastRow)
+        .forEach(key => delete ws[key]);
+      ws['!ref'] = `A1:G${lastRow}`;
+      ws['!cols'] = [16, 16, 10, 10, 14, 14, 28].map(wch => ({ wch }));
       XLSX.writeFile(wb, `송금관리_복수이체_${new Date().toISOString().split('T')[0]}.xlsx`);
       setSheetIds([]);
     } catch (e) {
@@ -65,7 +72,7 @@ export function TransactionsPage() {
     return matchesSearch && matchesStatus && matchesType;
   }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  const handleExport = () => {
+  const handleExport = async () => {
     const data = filteredTransactions.map(tx => {
       const member = mockMembers.find(m => m.code === tx.memberCode);
       return {
@@ -80,6 +87,12 @@ export function TransactionsPage() {
       };
     });
 
+    try {
+      await recordExport('TRANSACTION_EXPORT', data);
+    } catch (e) {
+      alert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
+      return;
+    }
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '거래내역');

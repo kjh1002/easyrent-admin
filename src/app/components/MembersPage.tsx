@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Download, UserCheck, Ban, UserX, ChevronDown } from 'lucide-react';
 import { mockMembers } from '../data/mockData';
-import { updateMemberStatus, type MemberStatusValue } from '../api/adminApi';
+import { updateMemberStatus, recordExport, type MemberStatusValue } from '../api/adminApi';
 import type { Member, MemberStatus } from '../types';
 import * as XLSX from 'xlsx';
 
@@ -52,7 +52,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
     }
   };
 
-  const handleExportAll = () => {
+  const handleExportAll = async () => {
     const data = members.map(member => ({
       '회원코드': member.code,
       '이름': member.name,
@@ -62,6 +62,12 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
       '가입일': member.joinDate,
     }));
 
+    try {
+      await recordExport('MEMBER_EXPORT', data);
+    } catch (e) {
+      alert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
+      return;
+    }
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '회원목록');

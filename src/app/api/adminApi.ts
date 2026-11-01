@@ -202,6 +202,10 @@ export function approveContract(contractId: string, comment?: string): Promise<u
   );
 }
 
+export function deleteContract(contractId: string, reason: string): Promise<unknown> {
+  return api.delete(`/admin/contracts/${contractNumericId(contractId)}`, { reason });
+}
+
 /** 계약 수동 검수 반려. 사유 필수. */
 export function rejectContract(contractId: string, reason: string): Promise<unknown> {
   return api.post(`/admin/console/contracts/${encodeURIComponent(contractId)}/reject`, { reason });
@@ -224,7 +228,10 @@ export type PiiTargetType =
   | 'MEMBER_DETAIL'
   | 'CONTRACT'
   | 'LANDLORD_ACCOUNT'
-  | 'TENANT_INFO';
+  | 'TENANT_INFO'
+  | 'MEMBER_EXPORT'
+  | 'CONTRACT_EXPORT'
+  | 'TRANSACTION_EXPORT';
 
 export interface PiiAccessResult {
   recorded: boolean;
@@ -242,6 +249,15 @@ export function recordPiiAccess(
   fields?: string[],
 ): Promise<PiiAccessResult> {
   return api.post<PiiAccessResult>('/admin/audit/pii-access', { targetType, targetId, fields });
+}
+
+/** 엑셀 내보내기 감사 기록. 기록되지 않으면 예외를 던져 호출부가 내보내기를 중단하게 한다. */
+export async function recordExport(
+  targetType: 'MEMBER_EXPORT' | 'CONTRACT_EXPORT' | 'TRANSACTION_EXPORT',
+  rows: Record<string, unknown>[],
+): Promise<void> {
+  const { recorded } = await recordPiiAccess(targetType, `rows=${rows.length}`, Object.keys(rows[0] ?? {}));
+  if (!recorded) throw new Error('감사 로그를 기록하지 못했습니다.');
 }
 
 // ── 빅스페이먼츠 이체확인증(송금 증빙) ─────────────────────────────────────────

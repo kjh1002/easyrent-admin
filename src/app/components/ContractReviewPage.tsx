@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Search, Eye, CheckCircle, XCircle, Clock, Download, FileText, AlertCircle, Maximize2, ChevronLeft, ChevronRight, ShieldAlert } from 'lucide-react';
+import { Search, Eye, CheckCircle, XCircle, Clock, Download, FileText, AlertCircle, Maximize2, ChevronLeft, ChevronRight, ShieldAlert, Trash2 } from 'lucide-react';
 import { mockMembers, mockContracts } from '../data/mockData';
-import { approveContract, rejectContract, fetchContractFileUrl, fetchLandlordAccount } from '../api/adminApi';
+import { approveContract, rejectContract, deleteContract, fetchContractFileUrl, fetchLandlordAccount, recordExport } from '../api/adminApi';
 import type { Contract, ContractStatus } from '../types';
 import * as XLSX from 'xlsx';
 import { Document, Page, pdfjs } from 'react-pdf';
@@ -361,6 +361,20 @@ export function ContractReviewPage() {
     }
   };
 
+  const handleDelete = async (contractId: string) => {
+    const reason = prompt('이 계약을 삭제합니다. 삭제 사유를 입력해주세요.')?.trim();
+    if (!reason) return;
+    try {
+      await deleteContract(contractId, reason);
+      setContracts(prev => prev.filter(contract => contract.id !== contractId));
+      setShowModal(false);
+      setSelectedContract(null);
+    } catch (e) {
+      const message = e instanceof Error && e.message ? e.message : '다시 시도해주세요.';
+      alert(`계약 삭제에 실패했습니다.\n${message}`);
+    }
+  };
+
   const handleReject = async (contractId: string) => {
     if (!rejectReason.trim()) {
       alert('반려 사유를 입력해주세요.');
@@ -391,7 +405,7 @@ export function ContractReviewPage() {
     }
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     const data = filteredContracts.map(contract => {
       const member = mockMembers.find(m => m.code === contract.memberCode);
       return {
@@ -410,6 +424,12 @@ export function ContractReviewPage() {
       };
     });
 
+    try {
+      await recordExport('CONTRACT_EXPORT', data);
+    } catch (e) {
+      alert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
+      return;
+    }
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '계약서검수내역');
@@ -901,10 +921,27 @@ export function ContractReviewPage() {
                       <XCircle className="w-3.5 h-3.5" />
                       반려
                     </button>
+                    <button
+                      onClick={() => handleDelete(selectedContract.id)}
+                      className="w-28 flex items-center justify-center gap-1.5 px-3 py-2 text-gray-500 rounded-lg hover:bg-gray-100 transition-colors text-[13px]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      삭제
+                    </button>
                   </div>
                 </div>
               </div>
-            ) : null}
+            ) : (
+              <div className="border-t border-gray-200 p-5 flex-shrink-0 flex justify-end">
+                <button
+                  onClick={() => handleDelete(selectedContract.id)}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-white border border-red-200 text-red-600 rounded-lg hover:bg-red-50 transition-colors text-[13px]"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  계약 삭제
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
