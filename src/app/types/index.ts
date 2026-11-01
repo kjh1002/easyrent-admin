@@ -80,6 +80,8 @@ export interface Contract {
   reviewedAt?: string;
   rejectReason?: string;
   fileName: string;
+  businessFileName?: string | null;
+  extensionFileName?: string | null;
   /**
    * 검수 단계: PENDING | AUTO_PASSED | AUTO_FAILED | MANUAL_APPROVED | MANUAL_REJECTED
    * AUTO_FAILED = 수동 검수 대상(승인/반려 가능), AUTO_PASSED = AI 자동 승인.

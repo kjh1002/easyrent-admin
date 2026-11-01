@@ -164,9 +164,12 @@ export interface ContractFileUrlResponse {
   expiresInSeconds?: number;
 }
 
-export function fetchContractFileUrl(contractId: string): Promise<ContractFileUrlResponse> {
+export function fetchContractFileUrl(
+  contractId: string,
+  type: 'lease' | 'business' | 'extension' = 'lease',
+): Promise<ContractFileUrlResponse> {
   return api.get<ContractFileUrlResponse>(
-    `/admin/console/contracts/${encodeURIComponent(contractId)}/file-url`,
+    `/admin/console/contracts/${encodeURIComponent(contractId)}/file-url?type=${type}`,
   );
 }
 
@@ -302,6 +305,23 @@ export function completeTransfer(
 ): Promise<TransferCompleteResponse> {
   const id = paymentNumericId(transactionId);
   return api.patch<TransferCompleteResponse>(`/admin/payments/${id}/transfer-complete`, body ?? {});
+}
+
+export interface TransferSheetItem {
+  bankCode: string;
+  accountNumber: string;
+  accountHolder: string;
+  amount: number;
+  merchantName: string;
+  receiverContent: string;
+  clientNote: string;
+}
+
+/** 빅스페이먼츠 복수이체 양식 행 조회 (최대 10건, 계좌번호 평문 — 백엔드가 결제별 PII 열람 감사 로그를 남긴다). */
+export function fetchTransferSheet(transactionIds: string[]): Promise<{ items: TransferSheetItem[] }> {
+  return api.post<{ items: TransferSheetItem[] }>('/admin/payments/transfer-sheet', {
+    paymentIds: transactionIds.map(paymentNumericId),
+  });
 }
 
 export interface ReceiptAttachResponse {

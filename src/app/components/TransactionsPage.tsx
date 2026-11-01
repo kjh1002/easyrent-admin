@@ -1,15 +1,55 @@
 import React, { useState } from 'react';
-import { Search, Download, CreditCard } from 'lucide-react';
+import { Search, Download, CreditCard, FileSpreadsheet } from 'lucide-react';
 import { mockMembers, mockTransactions } from '../data/mockData';
 import type { Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
+import { fetchTransferSheet } from '../api/adminApi';
+
+const TRANSFER_SHEET_MAX = 10;
 
 export function TransactionsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
+  const [sheetIds, setSheetIds] = useState<string[]>([]);
+  const [sheetBusy, setSheetBusy] = useState(false);
+
+  const toggleSheetId = (id: string) => {
+    if (sheetIds.includes(id)) {
+      setSheetIds(sheetIds.filter(x => x !== id));
+    } else if (sheetIds.length >= TRANSFER_SHEET_MAX) {
+      alert(`복수이체 양식은 한 번에 최대 ${TRANSFER_SHEET_MAX}건까지 선택할 수 있습니다.`);
+    } else {
+      setSheetIds([...sheetIds, id]);
+    }
+  };
+
+  const handleTransferSheet = async () => {
+    setSheetBusy(true);
+    try {
+      const { items } = await fetchTransferSheet(sheetIds);
+      const res = await fetch(`${import.meta.env.BASE_URL}templates/bigs-bulk-transfer.xlsx`);
+      if (!res.ok) throw new Error('복수이체 양식 파일을 불러오지 못했습니다.');
+      const wb = XLSX.read(await res.arrayBuffer());
+      const banks = XLSX.utils
+        .sheet_to_json<unknown[]>(wb.Sheets['은행명_Options'], { header: 1 })
+        .map(row => String(row[0] ?? ''));
+      const rows = items.map(item => {
+        const bank = banks.find(b => b.endsWith(`/ ${item.bankCode}`));
+        if (!bank) throw new Error(`양식 은행 목록에 없는 은행 코드입니다: ${item.bankCode} (${item.accountHolder})`);
+        return [bank, item.accountNumber, item.accountHolder, item.amount, item.merchantName, item.receiverContent, item.clientNote];
+      });
+      XLSX.utils.sheet_add_aoa(wb.Sheets['양식'], rows, { origin: 'A3' });
+      XLSX.writeFile(wb, `송금관리_복수이체_${new Date().toISOString().split('T')[0]}.xlsx`);
+      setSheetIds([]);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : '복수이체 양식 생성에 실패했습니다.');
+    } finally {
+      setSheetBusy(false);
+    }
+  };
 
   const filteredTransactions = mockTransactions.filter(transaction => {
     const member = mockMembers.find(m => m.code === transaction.memberCode);
@@ -162,6 +202,14 @@ export function TransactionsPage() {
               <Download className="w-3.5 h-3.5" />
               엑셀
             </button>
+            <button
+              onClick={handleTransferSheet}
+              disabled={sheetIds.length === 0 || sheetBusy}
+              className="flex items-center gap-1.5 px-3 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              복수이체 양식 ({sheetIds.length}/{TRANSFER_SHEET_MAX})
+            </button>
           </div>
 
           {/* 상태 필터 */}
@@ -235,6 +283,7 @@ export function TransactionsPage() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-100">
+                  <th className="pl-5 py-3 w-8"><span className="sr-only">복수이체 선택</span></th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">거래 정보</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">회원</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">유형</th>
@@ -251,6 +300,17 @@ export function TransactionsPage() {
                       className="hover:bg-gray-50/50 cursor-pointer transition-colors"
                       onClick={() => setSelectedTransaction(transaction)}
                     >
+                      <td className="pl-5 py-3.5" onClick={(e) => e.stopPropagation()}>
+                        {transaction.canCompleteTransfer && !transaction.transferCompleted && (
+                          <input
+                            type="checkbox"
+                            aria-label="복수이체 양식에 추가"
+                            checked={sheetIds.includes(transaction.id)}
+                            onChange={() => toggleSheetId(transaction.id)}
+                            className="w-4 h-4 accent-gray-900 cursor-pointer"
+                          />
+                        )}
+                      </td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className={`w-8 h-8 rounded-full flex items-center justify-center ${

@@ -14,6 +14,171 @@ const PAGE_SIZE = 10;
 
 const isImageFile = (name?: string) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(name || '');
 
+type DocType = 'lease' | 'business' | 'extension';
+
+const contractDocs = (c: Contract): { type: DocType; label: string; fileName: string }[] => [
+  { type: 'lease', label: '임대차계약서', fileName: c.fileName },
+  ...(c.businessFileName ? [{ type: 'business' as const, label: '사업자등록증', fileName: c.businessFileName }] : []),
+  ...(c.extensionFileName ? [{ type: 'extension' as const, label: '계약연장확인서', fileName: c.extensionFileName }] : []),
+];
+
+type ContractDoc = ReturnType<typeof contractDocs>[number];
+
+function DocumentPreview({ contractId, doc }: { contractId: string; doc: ContractDoc }) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const [numPages, setNumPages] = useState(0);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  const handlePreview = async () => {
+    setPreviewLoading(true);
+    setPreviewError('');
+    try {
+      const res = await fetchContractFileUrl(contractId, doc.type);
+      if (res.available && res.url) setPreviewUrl(res.url);
+      else setPreviewError(`연결된 ${doc.label} 파일이 없습니다.`);
+    } catch (e) {
+      const reason = e instanceof Error && e.message ? e.message : '다시 시도해주세요.';
+      setPreviewError(`미리보기를 불러오지 못했습니다.\n${reason}`);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col">
+      <p className="text-[12px] text-gray-500 mb-1.5">{doc.label}</p>
+      <div className="flex-1 bg-gray-100 rounded-lg border border-gray-200 overflow-hidden min-h-[280px] flex flex-col">
+        {previewUrl ? (
+          <>
+            {/* pdf.js 캔버스 렌더 — 내장 뷰어/툴바 없음, 우클릭·텍스트선택 차단 (PII 보호) */}
+            <div
+              className="flex-1 overflow-auto bg-gray-100 flex justify-center p-2 select-none"
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              {isImageFile(doc.fileName) ? (
+                <img
+                  src={previewUrl}
+                  alt={doc.label}
+                  draggable={false}
+                  className="max-w-full h-auto select-none pointer-events-none"
+                />
+              ) : (
+                <Document options={PDF_OPTIONS}
+                  file={previewUrl}
+                  onLoadSuccess={({ numPages }) => setNumPages(numPages)}
+                  loading={<p className="text-[12px] text-gray-400 p-6">불러오는 중…</p>}
+                  error={<p className="text-[12px] text-red-500 p-6">미리보기를 불러오지 못했습니다.</p>}
+                >
+                  <Page
+                    pageNumber={pageNumber}
+                    width={440}
+                    renderTextLayer={false}
+                    renderAnnotationLayer={false}
+                  />
+                </Document>
+              )}
+            </div>
+            <div className="px-3 py-2 text-[11px] text-gray-400 border-t border-gray-200 bg-white flex items-center justify-between gap-2">
+              <span className="truncate">{doc.fileName}</span>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                {!isImageFile(doc.fileName) && numPages > 1 && (
+                  <span className="flex items-center gap-1 text-gray-500">
+                    <button
+                      onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
+                      disabled={pageNumber <= 1}
+                      className="p-0.5 disabled:opacity-30"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    {pageNumber}/{numPages}
+                    <button
+                      onClick={() => setPageNumber((p) => Math.min(numPages, p + 1))}
+                      disabled={pageNumber >= numPages}
+                      className="p-0.5 disabled:opacity-30"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                )}
+                <button
+                  onClick={() => setFullscreen(true)}
+                  className="flex items-center gap-1 text-gray-600 hover:text-gray-900"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" /> 크게 보기
+                </button>
+                <span>5분 후 만료 · 다운로드 불가</span>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center p-10 text-center border border-dashed border-gray-200 rounded-lg">
+            <div className="w-14 h-14 bg-white rounded-lg flex items-center justify-center mb-3 border border-gray-200">
+              <FileText className="w-6 h-6 text-blue-500" />
+            </div>
+            <p className="text-[13px] text-gray-700 mb-0.5">{doc.fileName}</p>
+            <p className="text-[11px] text-gray-400">{doc.label}에는 개인정보가 포함됩니다.</p>
+            <p className="text-[11px] text-gray-400 mb-5">열람 기록이 남으며, 다운로드는 제공되지 않습니다.</p>
+            {previewError && (
+              <p className="text-[12px] text-red-500 mb-3 whitespace-pre-line">{previewError}</p>
+            )}
+            <button
+              onClick={handlePreview}
+              disabled={previewLoading}
+              className="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors text-[13px] flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              {previewLoading ? '불러오는 중…' : `${doc.label} 미리보기`}
+            </button>
+          </div>
+        )}
+      </div>
+      {/* 전체화면 미리보기 (크게 보기) — pdf.js 캔버스, 내장 뷰어/다운로드/우클릭 없음 */}
+      {fullscreen && previewUrl && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/85 flex flex-col items-center justify-center p-6"
+          onContextMenu={(e) => e.preventDefault()}
+          onClick={() => setFullscreen(false)}
+        >
+          <div className="absolute top-4 right-4 flex items-center gap-4 text-white text-[13px]">
+            {!isImageFile(doc.fileName) && numPages > 1 && (
+              <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                <button onClick={() => setPageNumber((p) => Math.max(1, p - 1))} disabled={pageNumber <= 1} className="disabled:opacity-30">
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                {pageNumber}/{numPages}
+                <button onClick={() => setPageNumber((p) => Math.min(numPages, p + 1))} disabled={pageNumber >= numPages} className="disabled:opacity-30">
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </span>
+            )}
+            <button onClick={() => setFullscreen(false)} className="flex items-center gap-1 hover:text-gray-300">
+              <XCircle className="w-5 h-5" /> 닫기
+            </button>
+          </div>
+          <div className="overflow-auto max-h-[88vh] select-none" onClick={(e) => e.stopPropagation()}>
+            {isImageFile(doc.fileName) ? (
+              <img src={previewUrl} alt={doc.label} draggable={false} className="max-h-[88vh] w-auto select-none pointer-events-none" />
+            ) : (
+              <Document file={previewUrl} options={PDF_OPTIONS} loading={<p className="text-white p-6">불러오는 중…</p>}>
+                <Page
+                  pageNumber={pageNumber}
+                  width={Math.min(900, window.innerWidth - 120)}
+                  renderTextLayer={false}
+                  renderAnnotationLayer={false}
+                />
+              </Document>
+            )}
+          </div>
+          <p className="absolute bottom-4 text-[11px] text-gray-300">보안상 5분 후 만료 · 다운로드/인쇄 불가</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // 한글(CJK) PDF 글리프가 깨지지 않도록 cMap/표준폰트 제공 (pdfjs 버전과 일치).
 const PDF_OPTIONS = {
   cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjs.version}/cmaps/`,
@@ -136,37 +301,7 @@ export function ContractReviewPage() {
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  // 계약서 미리보기 — 클릭 시에만 단기 서명 URL 발급(+열람 감사 로그). 다운로드는 제공 안 함.
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState('');
-  const [numPages, setNumPages] = useState(0);
-  const [pageNumber, setPageNumber] = useState(1);
-  const [fullscreen, setFullscreen] = useState(false);
-
-  React.useEffect(() => {
-    setPreviewUrl(null);
-    setPreviewError('');
-    setPreviewLoading(false);
-    setNumPages(0);
-    setPageNumber(1);
-    setFullscreen(false);
-  }, [selectedContract]);
-
-  const handlePreview = async (contractId: string) => {
-    setPreviewLoading(true);
-    setPreviewError('');
-    try {
-      const res = await fetchContractFileUrl(contractId);
-      if (res.available && res.url) setPreviewUrl(res.url);
-      else setPreviewError('연결된 계약서 파일이 없습니다.');
-    } catch (e) {
-      const reason = e instanceof Error && e.message ? e.message : '다시 시도해주세요.';
-      setPreviewError(`미리보기를 불러오지 못했습니다.\n${reason}`);
-    } finally {
-      setPreviewLoading(false);
-    }
-  };
+  const docs = selectedContract ? contractDocs(selectedContract) : [];
 
   React.useEffect(() => {
     const handleEscKey = (e: KeyboardEvent) => {
@@ -293,7 +428,7 @@ export function ContractReviewPage() {
     switch (type) {
       case 'lease': return '임대차계약서';
       case 'extension': return '계약연장확인서';
-      case 'business': return '사업자등록증';
+      case 'business': return '임대차계약서 (법인 임대인)';
       default: return type;
     }
   };
@@ -305,7 +440,7 @@ export function ContractReviewPage() {
       case 'extension':
         return <span className="text-[11px] text-violet-600 bg-violet-50 px-1.5 py-0.5 rounded">계약 연장</span>;
       case 'business':
-        return <span className="text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">사업자</span>;
+        return <span className="text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">법인 임대인</span>;
       default:
         return <span className="text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">{type}</span>;
     }
@@ -620,90 +755,10 @@ export function ContractReviewPage() {
                     <FileText className="w-4 h-4 text-blue-500" />
                     첨부 파일
                   </h3>
-                  <div className="flex-1 bg-gray-100 rounded-lg border border-gray-200 overflow-hidden min-h-[280px] flex flex-col">
-                    {previewUrl ? (
-                      <>
-                        {/* pdf.js 캔버스 렌더 — 내장 뷰어/툴바 없음, 우클릭·텍스트선택 차단 (PII 보호) */}
-                        <div
-                          className="flex-1 overflow-auto bg-gray-100 flex justify-center p-2 select-none"
-                          onContextMenu={(e) => e.preventDefault()}
-                        >
-                          {isImageFile(selectedContract.fileName) ? (
-                            <img
-                              src={previewUrl}
-                              alt="계약서"
-                              draggable={false}
-                              className="max-w-full h-auto select-none pointer-events-none"
-                            />
-                          ) : (
-                            <Document options={PDF_OPTIONS}
-                              file={previewUrl}
-                              onLoadSuccess={({ numPages }) => setNumPages(numPages)}
-                              loading={<p className="text-[12px] text-gray-400 p-6">불러오는 중…</p>}
-                              error={<p className="text-[12px] text-red-500 p-6">미리보기를 불러오지 못했습니다.</p>}
-                            >
-                              <Page
-                                pageNumber={pageNumber}
-                                width={440}
-                                renderTextLayer={false}
-                                renderAnnotationLayer={false}
-                              />
-                            </Document>
-                          )}
-                        </div>
-                        <div className="px-3 py-2 text-[11px] text-gray-400 border-t border-gray-200 bg-white flex items-center justify-between gap-2">
-                          <span className="truncate">{selectedContract.fileName}</span>
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            {!isImageFile(selectedContract.fileName) && numPages > 1 && (
-                              <span className="flex items-center gap-1 text-gray-500">
-                                <button
-                                  onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
-                                  disabled={pageNumber <= 1}
-                                  className="p-0.5 disabled:opacity-30"
-                                >
-                                  <ChevronLeft className="w-3.5 h-3.5" />
-                                </button>
-                                {pageNumber}/{numPages}
-                                <button
-                                  onClick={() => setPageNumber((p) => Math.min(numPages, p + 1))}
-                                  disabled={pageNumber >= numPages}
-                                  className="p-0.5 disabled:opacity-30"
-                                >
-                                  <ChevronRight className="w-3.5 h-3.5" />
-                                </button>
-                              </span>
-                            )}
-                            <button
-                              onClick={() => setFullscreen(true)}
-                              className="flex items-center gap-1 text-gray-600 hover:text-gray-900"
-                            >
-                              <Maximize2 className="w-3.5 h-3.5" /> 크게 보기
-                            </button>
-                            <span>5분 후 만료 · 다운로드 불가</span>
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="flex-1 flex flex-col items-center justify-center p-10 text-center border border-dashed border-gray-200 rounded-lg">
-                        <div className="w-14 h-14 bg-white rounded-lg flex items-center justify-center mb-3 border border-gray-200">
-                          <FileText className="w-6 h-6 text-blue-500" />
-                        </div>
-                        <p className="text-[13px] text-gray-700 mb-0.5">{selectedContract.fileName}</p>
-                        <p className="text-[11px] text-gray-400">계약서에는 임대인·임차인 개인정보가 포함됩니다.</p>
-                        <p className="text-[11px] text-gray-400 mb-5">열람 기록이 남으며, 다운로드는 제공되지 않습니다.</p>
-                        {previewError && (
-                          <p className="text-[12px] text-red-500 mb-3 whitespace-pre-line">{previewError}</p>
-                        )}
-                        <button
-                          onClick={() => handlePreview(selectedContract.id)}
-                          disabled={previewLoading}
-                          className="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors text-[13px] flex items-center gap-1.5 disabled:opacity-50"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          {previewLoading ? '불러오는 중…' : '계약서 미리보기'}
-                        </button>
-                      </div>
-                    )}
+                  <div className="flex-1 flex flex-col gap-4">
+                    {docs.map(doc => (
+                      <DocumentPreview key={`${selectedContract.id}-${doc.type}`} contractId={selectedContract.id} doc={doc} />
+                    ))}
                   </div>
                 </div>
 
@@ -741,7 +796,7 @@ export function ContractReviewPage() {
                       </div>
 
                       <div className="grid grid-cols-2 gap-5">
-                        <DetailField label="사업자 여부" value={getBooleanText(selectedContract.isCorporate)} />
+                        <DetailField label="법인 임대인" value={getBooleanText(selectedContract.isCorporate)} />
                         <DetailField label="계약 연장 여부" value={getBooleanText(selectedContract.isExtended)} />
                       </div>
                     </div>
@@ -854,46 +909,6 @@ export function ContractReviewPage() {
         </div>
       )}
 
-      {/* 전체화면 미리보기 (크게 보기) — pdf.js 캔버스, 내장 뷰어/다운로드/우클릭 없음 */}
-      {fullscreen && selectedContract && previewUrl && (
-        <div
-          className="fixed inset-0 z-[60] bg-black/85 flex flex-col items-center justify-center p-6"
-          onContextMenu={(e) => e.preventDefault()}
-          onClick={() => setFullscreen(false)}
-        >
-          <div className="absolute top-4 right-4 flex items-center gap-4 text-white text-[13px]">
-            {!isImageFile(selectedContract.fileName) && numPages > 1 && (
-              <span className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                <button onClick={() => setPageNumber((p) => Math.max(1, p - 1))} disabled={pageNumber <= 1} className="disabled:opacity-30">
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                {pageNumber}/{numPages}
-                <button onClick={() => setPageNumber((p) => Math.min(numPages, p + 1))} disabled={pageNumber >= numPages} className="disabled:opacity-30">
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              </span>
-            )}
-            <button onClick={() => setFullscreen(false)} className="flex items-center gap-1 hover:text-gray-300">
-              <XCircle className="w-5 h-5" /> 닫기
-            </button>
-          </div>
-          <div className="overflow-auto max-h-[88vh] select-none" onClick={(e) => e.stopPropagation()}>
-            {isImageFile(selectedContract.fileName) ? (
-              <img src={previewUrl} alt="계약서" draggable={false} className="max-h-[88vh] w-auto select-none pointer-events-none" />
-            ) : (
-              <Document file={previewUrl} options={PDF_OPTIONS} loading={<p className="text-white p-6">불러오는 중…</p>}>
-                <Page
-                  pageNumber={pageNumber}
-                  width={Math.min(900, window.innerWidth - 120)}
-                  renderTextLayer={false}
-                  renderAnnotationLayer={false}
-                />
-              </Document>
-            )}
-          </div>
-          <p className="absolute bottom-4 text-[11px] text-gray-300">보안상 5분 후 만료 · 다운로드/인쇄 불가</p>
-        </div>
-      )}
     </div>
   );
 }
