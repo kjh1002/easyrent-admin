@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Search, Download, UserCheck, Ban, UserX, ChevronDown } from 'lucide-react';
+import { Search, Download, UserCheck, Ban, UserX, ChevronDown, MessageSquare } from 'lucide-react';
 import { mockMembers } from '../data/mockData';
 import { updateMemberStatus, recordExport, type MemberStatusValue } from '../api/adminApi';
 import type { Member, MemberStatus } from '../types';
 import * as XLSX from 'xlsx';
+import { MarketingSmsModal } from './MarketingSmsModal';
 
 interface MembersPageProps {
   onViewDetail: (memberCode: string) => void;
@@ -14,6 +15,10 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<MemberStatus | 'all'>('all');
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
+  const [checkedCodes, setCheckedCodes] = useState<string[]>([]);
+  const [showSmsModal, setShowSmsModal] = useState(false);
+
+  const canReceiveSms = (member: Member) => !!member.marketingAgreed && member.status === 'active';
 
   const filteredMembers = members.filter(member => {
     const q = searchTerm.toLowerCase();
@@ -154,6 +159,13 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
               />
             </div>
             <button
+              onClick={() => setShowSmsModal(true)}
+              className="flex items-center gap-1.5 px-3 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors text-[13px] whitespace-nowrap"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              광고 문자{checkedCodes.length > 0 ? ` (${checkedCodes.length})` : ''}
+            </button>
+            <button
               onClick={handleExportAll}
               className="flex items-center gap-1.5 px-3 py-2 bg-[#217346] text-white rounded-lg hover:bg-[#1a5c38] transition-colors text-[13px] whitespace-nowrap"
             >
@@ -175,6 +187,21 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-100">
+                  <th className="pl-5 py-3 w-8">
+                    <input
+                      type="checkbox"
+                      aria-label="광고 문자 수신 동의 회원 전체 선택"
+                      title="광고성 정보 수신에 동의한 활성 회원만 선택됩니다"
+                      checked={filteredMembers.some(canReceiveSms) && filteredMembers.filter(canReceiveSms).every(m => checkedCodes.includes(m.code))}
+                      onChange={(e) => {
+                        const codes = filteredMembers.filter(canReceiveSms).map(m => m.code);
+                        setCheckedCodes(prev =>
+                          e.target.checked ? [...new Set([...prev, ...codes])] : prev.filter(code => !codes.includes(code)),
+                        );
+                      }}
+                      className="w-4 h-4 accent-gray-900 cursor-pointer"
+                    />
+                  </th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider w-[30%]">
                     회원 정보
                   </th>
@@ -200,6 +227,21 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                       className={`group transition-colors cursor-pointer ${member.code != null && expandedMember === member.code ? 'bg-blue-50/30' : 'hover:bg-gray-50/50'}`}
                       onClick={() => onViewDetail(member.code)}
                     >
+                      <td className="pl-5 py-3.5" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label="광고 문자 대상 선택"
+                          title={canReceiveSms(member) ? '' : '광고성 정보 수신 미동의 또는 비활성 회원'}
+                          disabled={!canReceiveSms(member)}
+                          checked={checkedCodes.includes(member.code)}
+                          onChange={() =>
+                            setCheckedCodes(prev =>
+                              prev.includes(member.code) ? prev.filter(code => code !== member.code) : [...prev, member.code],
+                            )
+                          }
+                          className="w-4 h-4 accent-gray-900 cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
+                        />
+                      </td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 text-[13px]">
@@ -222,6 +264,9 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                       </td>
                       <td className="px-5 py-3.5">
                         {getStatusBadge(member.status)}
+                        {member.marketingAgreed && (
+                          <div className="text-[11px] text-gray-400 mt-1">광고 수신 동의</div>
+                        )}
                       </td>
                       <td className="px-5 py-3.5 text-center">
                         <button
@@ -252,7 +297,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                     return [
                       mainRow,
                       <tr key={`${member.code}-expanded`} className="bg-blue-50/20">
-                        <td colSpan={5} className="px-5 py-3">
+                        <td colSpan={6} className="px-5 py-3">
                           <div className="bg-white rounded-lg border border-gray-200 p-3 flex items-center gap-3">
                             <span className="text-[12px] text-gray-500">계정 상태 관리</span>
                             <div className="h-4 w-px bg-gray-200" />
@@ -311,6 +356,16 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
           )}
         </div>
       </div>
+      {showSmsModal && (
+        <MarketingSmsModal
+          selectedCodes={checkedCodes}
+          onClose={() => setShowSmsModal(false)}
+          onSent={() => {
+            setShowSmsModal(false);
+            setCheckedCodes([]);
+          }}
+        />
+      )}
     </div>
   );
 }

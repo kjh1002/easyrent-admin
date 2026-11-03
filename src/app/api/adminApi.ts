@@ -251,6 +251,28 @@ export function recordPiiAccess(
   return api.post<PiiAccessResult>('/admin/audit/pii-access', { targetType, targetId, fields });
 }
 
+export interface MarketingSmsRequest {
+  subject: string;
+  message: string;
+  sendToAll: boolean;
+  targetMemberCodes?: string[];
+}
+
+export interface MarketingSmsResult {
+  targetCount: number;
+  text: string;
+}
+
+/** 광고 문자 미리보기 — 발송 없이 대상 수와 (광고)·수신거부 문구가 붙은 최종 본문. */
+export function previewMarketingSms(body: MarketingSmsRequest): Promise<MarketingSmsResult> {
+  return api.post<MarketingSmsResult>('/admin/notifications/marketing-sms/preview', body);
+}
+
+/** 광고 문자 발송 (광고성 수신 동의 회원만, 21시~08시 거부). */
+export function sendMarketingSms(body: MarketingSmsRequest): Promise<MarketingSmsResult> {
+  return api.post<MarketingSmsResult>('/admin/notifications/marketing-sms', body);
+}
+
 /** 엑셀 내보내기 감사 기록. 기록되지 않으면 예외를 던져 호출부가 내보내기를 중단하게 한다. */
 export async function recordExport(
   targetType: 'MEMBER_EXPORT' | 'CONTRACT_EXPORT' | 'TRANSACTION_EXPORT',

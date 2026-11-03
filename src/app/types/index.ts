@@ -19,6 +19,7 @@ export interface Member {
   birthDate?: string;
   loginType?: 'email' | 'naver' | 'kakao';
   withdrawalDate?: string;
+  marketingAgreed?: boolean;
 }
 
 export const transferStatus = (tx: Transaction): Transaction['status'] => {
