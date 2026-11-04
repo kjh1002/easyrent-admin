@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Eye, CheckCircle, XCircle, Clock, Download, FileText, AlertCircle, Maximize2, ChevronLeft, ChevronRight, ShieldAlert, Trash2 } from 'lucide-react';
-import { mockMembers, mockContracts } from '../data/mockData';
+import { mockMembers, mockContracts, syncContracts } from '../data/mockData';
 import { approveContract, rejectContract, deleteContract, fetchContractFileUrl, fetchLandlordAccount, recordExport } from '../api/adminApi';
 import type { Contract, ContractStatus } from '../types';
 import * as XLSX from 'xlsx';
@@ -293,6 +293,7 @@ function nowStamp(): string {
 
 export function ContractReviewPage() {
   const [contracts, setContracts] = useState<Contract[]>(mockContracts);
+  React.useEffect(() => syncContracts(contracts), [contracts]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<ContractStatus | 'all'>('all');
   const [dateFrom, setDateFrom] = useState('');
@@ -461,7 +462,7 @@ export function ContractReviewPage() {
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '계약서검수내역');
-    XLSX.writeFile(wb, `이지렌트_계약서검수_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.writeFile(wb, `이지렌트_계약서검수_${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}.xlsx`);
   };
 
   const getStatusText = (status: ContractStatus): string => {

@@ -15,6 +15,14 @@ export let mockMembers: Member[] = [];
 export let mockTransactions: Transaction[] = [];
 export let mockContracts: Contract[] = [];
 
+export function syncContracts(contracts: Contract[]): void {
+  mockContracts = contracts;
+}
+
+export function syncMembers(members: Member[]): void {
+  mockMembers = members;
+}
+
 export async function loadAdminData(): Promise<void> {
   const data = await fetchAdminBootstrap();
   mockMembers = data.members;

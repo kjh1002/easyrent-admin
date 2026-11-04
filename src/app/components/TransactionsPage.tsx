@@ -49,7 +49,7 @@ export function TransactionsPage() {
         .forEach(key => delete ws[key]);
       ws['!ref'] = `A1:G${lastRow}`;
       ws['!cols'] = [16, 16, 10, 10, 14, 14, 28].map(wch => ({ wch }));
-      XLSX.writeFile(wb, `송금관리_복수이체_${new Date().toISOString().split('T')[0]}.xlsx`);
+      XLSX.writeFile(wb, `송금관리_복수이체_${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}.xlsx`);
       setSheetIds([]);
     } catch (e) {
       alert(e instanceof Error ? e.message : '복수이체 양식 생성에 실패했습니다.');
@@ -96,7 +96,7 @@ export function TransactionsPage() {
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '거래내역');
-    XLSX.writeFile(wb, `이지렌트_거래내역_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.writeFile(wb, `이지렌트_거래내역_${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}.xlsx`);
   };
 
   const getStatusText = (status: string): string => {

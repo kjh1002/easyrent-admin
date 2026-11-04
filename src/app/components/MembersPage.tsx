@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Search, Download, UserCheck, Ban, UserX, ChevronDown, MessageSquare } from 'lucide-react';
-import { mockMembers } from '../data/mockData';
+import { mockMembers, syncMembers } from '../data/mockData';
 import { updateMemberStatus, recordExport, type MemberStatusValue } from '../api/adminApi';
 import type { Member, MemberStatus } from '../types';
 import * as XLSX from 'xlsx';
@@ -12,6 +12,7 @@ interface MembersPageProps {
 
 export function MembersPage({ onViewDetail }: MembersPageProps) {
   const [members, setMembers] = useState<Member[]>(mockMembers);
+  useEffect(() => syncMembers(members), [members]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<MemberStatus | 'all'>('all');
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '회원목록');
-    XLSX.writeFile(wb, `이지렌트_회원목록_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.writeFile(wb, `이지렌트_회원목록_${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}.xlsx`);
   };
 
   const getStatusText = (status: MemberStatus): string => {
