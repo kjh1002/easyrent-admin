@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { ArrowLeft, CreditCard, FileText, AlertCircle, CheckCircle, X, XCircle } from 'lucide-react';
+import { ArrowLeft, CreditCard, FileText, AlertCircle, CheckCircle, X, XCircle, Eye, ShieldAlert } from 'lucide-react';
 import { mockMembers, mockTransactions, mockContracts } from '../data/mockData';
-import { updateMemberStatus } from '../api/adminApi';
+import { updateMemberStatus, revealMember } from '../api/adminApi';
 import type { Member } from '../types';
 import { TransactionDetailModal } from './TransactionDetailModal';
 import { RevealGuard } from './RevealGuard';
@@ -14,6 +14,8 @@ interface MemberDetailPageProps {
 }
 
 export function MemberDetailPage({ memberCode, onBack, isModal = false }: MemberDetailPageProps) {
+  const [revealed, setRevealed] = useState<Member | null>(null);
+  const [revealing, setRevealing] = useState(false);
   const member = mockMembers.find(m => m.code === memberCode);
   const [showSuspendConfirm, setShowSuspendConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -58,6 +60,18 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const memberContracts = mockContracts.filter(c => c.memberCode === memberCode);
+
+  const handleRevealMember = async () => {
+    setRevealing(true);
+    try {
+      setRevealed(await revealMember(memberCode));
+    } catch (e) {
+      const reason = e instanceof Error && e.message ? e.message : '다시 시도해주세요.';
+      alert(`개인정보 열람에 실패했습니다.\n${reason}`);
+    } finally {
+      setRevealing(false);
+    }
+  };
 
   const handleSuspend = async () => {
     try {
@@ -253,26 +267,36 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
         {/* 기본 정보 */}
         <div className="bg-white rounded-xl border border-gray-200/80 p-6">
           <h3 className="text-[14px] text-gray-900 mb-4">기본 정보</h3>
-          <RevealGuard
-            targetType="MEMBER_DETAIL"
-            targetId={member.code}
-            fields={['name', 'email', 'phone', 'birthDate']}
-            label="회원 기본정보(이메일·전화·생년월일)"
-          >
-            <div className="space-y-3">
-              {[
-                { label: '이름', value: member.name || '정보 없음' },
-                { label: '이메일', value: member.email || '정보 없음' },
-                { label: '휴대폰 번호', value: member.phone || '정보 없음' },
-                { label: '생년월일', value: member.birthDate || '정보 없음' },
-              ].map((item) => (
-                <div key={item.label} className="flex justify-between items-center py-1.5 border-b border-gray-50 last:border-0">
-                  <span className="text-[13px] text-gray-500">{item.label}</span>
-                  <span className="text-[13px] text-gray-900">{item.value}</span>
-                </div>
-              ))}
-            </div>
-          </RevealGuard>
+          <div className="space-y-3">
+            {[
+              { label: '이름', value: member.name || '정보 없음' },
+              { label: '이메일', value: (revealed ?? member).email || '정보 없음' },
+              { label: '휴대폰 번호', value: (revealed ?? member).phone || '정보 없음' },
+              { label: '생년월일', value: (revealed ?? member).birthDate || '정보 없음' },
+            ].map((item) => (
+              <div key={item.label} className="flex justify-between items-center py-1.5 border-b border-gray-50 last:border-0">
+                <span className="text-[13px] text-gray-500">{item.label}</span>
+                <span className="text-[13px] text-gray-900">{item.value}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <p className="flex items-center gap-1 text-[11px] text-gray-400">
+              <ShieldAlert className="w-3 h-3" />
+              {revealed ? '전체 정보 열람 기록됨' : '전체 정보는 열람 시 감사 로그가 기록됩니다'}
+            </p>
+            {!revealed && (
+              <button
+                type="button"
+                onClick={handleRevealMember}
+                disabled={revealing}
+                className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-[12px] disabled:opacity-60"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                {revealing ? '불러오는 중…' : '열람'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

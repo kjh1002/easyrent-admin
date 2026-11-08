@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Search, Download, UserCheck, Ban, UserX, ChevronDown, MessageSquare } from 'lucide-react';
 import { mockMembers, syncMembers } from '../data/mockData';
-import { updateMemberStatus, recordExport, type MemberStatusValue } from '../api/adminApi';
+import { updateMemberStatus, exportMembers, type MemberStatusValue } from '../api/adminApi';
 import type { Member, MemberStatus } from '../types';
 import * as XLSX from 'xlsx';
 import { MarketingSmsModal } from './MarketingSmsModal';
@@ -59,7 +59,14 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
   };
 
   const handleExportAll = async () => {
-    const data = members.map(member => ({
+    let fullMembers: Member[];
+    try {
+      fullMembers = (await exportMembers()).members;
+    } catch (e) {
+      alert(`엑셀 내보내기에 실패했습니다.\n${e instanceof Error && e.message ? e.message : '잠시 후 다시 시도해주세요.'}`);
+      return;
+    }
+    const data = fullMembers.map(member => ({
       '회원코드': member.code,
       '이름': member.name,
       '이메일': member.email,
@@ -68,12 +75,6 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
       '가입일': member.joinDate,
     }));
 
-    try {
-      await recordExport('MEMBER_EXPORT', data);
-    } catch (e) {
-      alert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
-      return;
-    }
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '회원목록');
@@ -153,7 +154,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-300 w-4 h-4" />
               <input
                 type="text"
-                placeholder="이름, 이메일, 전화번호 검색"
+                placeholder="이름, 회원코드 검색"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 transition-colors text-[13px]"

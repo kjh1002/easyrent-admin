@@ -273,6 +273,14 @@ export function sendMarketingSms(body: MarketingSmsRequest): Promise<MarketingSm
   return api.post<MarketingSmsResult>('/admin/notifications/marketing-sms', body);
 }
 
+export function revealMember(memberCode: string): Promise<Member> {
+  return api.get<Member>(`/admin/console/members/${encodeURIComponent(memberCode)}/pii`);
+}
+
+export function exportMembers(): Promise<{ members: Member[] }> {
+  return api.get<{ members: Member[] }>('/admin/console/export/members');
+}
+
 /** 엑셀 내보내기 감사 기록. 기록되지 않으면 예외를 던져 호출부가 내보내기를 중단하게 한다. */
 export async function recordExport(
   targetType: 'MEMBER_EXPORT' | 'CONTRACT_EXPORT' | 'TRANSACTION_EXPORT',

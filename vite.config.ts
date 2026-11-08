@@ -16,6 +16,29 @@ function figmaAssetResolver() {
   }
 }
 
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://unpkg.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://*.oraclecloud.com",
+  "connect-src 'self' https://*.oraclecloud.com https://unpkg.com",
+  "worker-src 'self' blob: https://unpkg.com",
+  "font-src 'self' data: https://unpkg.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ')
+
+function contentSecurityPolicy() {
+  return {
+    name: 'content-security-policy',
+    apply: 'build' as const,
+    transformIndexHtml(html: string) {
+      return html.replace('<head>', `<head>\n      <meta http-equiv="Content-Security-Policy" content="${CSP}" />`)
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     figmaAssetResolver(),
@@ -23,6 +46,7 @@ export default defineConfig({
     // Tailwind is not being actively used – do not remove them
     react(),
     tailwindcss(),
+    contentSecurityPolicy(),
   ],
   resolve: {
     alias: {
