@@ -25,7 +25,8 @@ export interface Member {
 export const transferStatus = (tx: Transaction): Transaction['status'] => {
   if (tx.type === 'refund') return 'cancelled';
   if (tx.status !== 'completed') return tx.status;
-  return tx.transferCompleted ? 'completed' : 'transferring';
+  if (tx.transferCompleted) return 'completed';
+  return tx.transferFailedAt ? 'transfer_failed' : 'transferring';
 };
 
 export interface Transaction {
@@ -66,6 +67,8 @@ export interface Transaction {
   // 빅스페이먼츠 송금/이체확인증 증빙 상태 (백엔드 bootstrap 이 채워줌)
   canCompleteTransfer?: boolean; // 송금완료 처리 가능한 대기 상태 (계약 TRANSFERRING)
   transferCompleted?: boolean; // 임대인 송금 완료됨
+  transferFailedAt?: string | null;
+  transferFailReason?: string | null;
   hasReceipt?: boolean; // 이체확인증 파일 첨부됨
   bigsPaymentCode?: string | null; // 빅스페이먼츠 결제코드
   receiptUploadedAt?: string | null; // 증빙 첨부 시각

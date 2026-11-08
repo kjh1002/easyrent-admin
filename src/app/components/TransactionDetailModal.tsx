@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { X, AlertCircle, ChevronRight, Upload, FileText, CheckCircle2, Loader2 } from 'lucide-react';
 import { transferStatus, type Transaction } from '../types';
 import { mockMembers } from '../data/mockData';
-import {
+import { failTransfer,
   cancelTransaction,
   completeTransfer,
   attachReceipt,
@@ -32,6 +32,27 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
   const [hasReceipt, setHasReceipt] = useState(!!transaction.hasReceipt);
   const [savedCode, setSavedCode] = useState<string | null>(transaction.bigsPaymentCode ?? null);
   const [uploadedAt, setUploadedAt] = useState<string | null>(transaction.receiptUploadedAt ?? null);
+  const [failedAt, setFailedAt] = useState<string | null>(transaction.transferFailedAt ?? null);
+  const [failReason, setFailReason] = useState<string | null>(transaction.transferFailReason ?? null);
+
+  const handleFailTransfer = async () => {
+    const reason = prompt('송금 실패 사유를 입력해주세요. (예: 계좌번호 오류, 예금주 불일치)')?.trim();
+    if (!reason) return;
+    if (!confirm('송금 실패로 처리하고 사용자에게 계좌 확인 알림을 보낼까요?')) return;
+    setReceiptBusy(true);
+    try {
+      const res = await failTransfer(transaction.id, reason);
+      transaction.transferFailedAt = String(res.transferFailedAt).replace('T', ' ').slice(0, 19);
+      transaction.transferFailReason = reason;
+      setFailedAt(transaction.transferFailedAt);
+      setFailReason(reason);
+      alert('송금 실패 처리했습니다. 사용자에게 계좌 확인 알림을 보냈습니다.');
+    } catch (e) {
+      alert(e instanceof Error ? e.message : '송금 실패 처리에 실패했습니다.');
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
 
   // 파일이 선택돼 있으면 업로드하고 저장용 fileUrl 반환. 없으면 undefined.
   const uploadReceiptIfNeeded = async (): Promise<string | undefined> => {
@@ -70,6 +91,8 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
       );
       transaction.canCompleteTransfer = false;
       transaction.transferCompleted = true;
+      transaction.transferFailedAt = null;
+      setFailedAt(null);
       setCanComplete(false);
       setTransferDone(true);
       applyReceiptResult(res);
@@ -382,6 +405,13 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                     ) : canComplete ? (
                       // 송금 대기: 증빙(선택) 첨부 + 송금완료 처리
                       <div className="space-y-3">
+                        {failedAt && (
+                          <div className="p-3 bg-rose-50 border border-rose-100 rounded-lg text-[12px] text-rose-700 space-y-1">
+                            <p>송금 실패 처리됨 · {failedAt}</p>
+                            {failReason && <p>사유: {failReason}</p>}
+                            <p className="text-rose-500">사용자가 계좌를 수정하면 확인 후 다시 송금하고 송금 완료 처리하세요.</p>
+                          </div>
+                        )}
                         <p className="text-[12px] text-gray-400">
                           이체확인증/결제코드는 선택입니다. 없이도 송금완료 처리할 수 있고 나중에 첨부할 수 있습니다.
                         </p>
@@ -392,6 +422,13 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                           className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-[13px] disabled:opacity-60"
                         >
                           {receiptBusy && <Loader2 className="w-4 h-4 animate-spin" />} 송금 완료 처리
+                        </button>
+                        <button
+                          onClick={handleFailTransfer}
+                          disabled={receiptBusy}
+                          className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-rose-200 text-rose-600 rounded-lg hover:bg-rose-50 transition-colors text-[13px] disabled:opacity-60"
+                        >
+                          {failedAt ? '송금 실패 다시 알리기' : '송금 실패 처리'}
                         </button>
                       </div>
                     ) : (

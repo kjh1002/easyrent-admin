@@ -335,6 +335,14 @@ export interface TransferCompleteResponse {
   receiptUploadedAt: string | null;
 }
 
+/** 송금 실패 처리 — 사용자에게 계좌 확인 알림이 발송된다. */
+export function failTransfer(
+  transactionId: string,
+  reason: string,
+): Promise<{ transferFailedAt: string }> {
+  return api.post(`/admin/payments/${paymentNumericId(transactionId)}/transfer-fail`, { reason });
+}
+
 /** 송금 완료 처리 (+ 선택 이체확인증 URL/결제코드 첨부). */
 export function completeTransfer(
   transactionId: string,
