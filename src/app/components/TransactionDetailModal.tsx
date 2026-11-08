@@ -38,15 +38,16 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
   const handleFailTransfer = async () => {
     const reason = prompt('송금 실패 사유를 입력해주세요. (예: 계좌번호 오류, 예금주 불일치)')?.trim();
     if (!reason) return;
-    if (!confirm('송금 실패로 처리하고 사용자에게 계좌 확인 알림을 보낼까요?')) return;
+    if (!confirm('송금 실패로 처리하면 결제가 전액 환불되고, 계좌를 수정하기 전까지 이 계약은 결제할 수 없습니다.\n사용자에게는 환불 안내 없이 송금 실패·계좌 수정 요청 알림만 갑니다. 진행할까요?')) return;
     setReceiptBusy(true);
     try {
       const res = await failTransfer(transaction.id, reason);
       transaction.transferFailedAt = String(res.transferFailedAt).replace('T', ' ').slice(0, 19);
       transaction.transferFailReason = reason;
-      setFailedAt(transaction.transferFailedAt);
-      setFailReason(reason);
-      alert('송금 실패 처리했습니다. 사용자에게 계좌 확인 알림을 보냈습니다.');
+      transaction.type = 'refund';
+      transaction.canCompleteTransfer = false;
+      alert('송금 실패 처리했습니다. 결제는 환불됐고 사용자에게 계좌 수정 요청 알림을 보냈습니다.');
+      onClose();
     } catch (e) {
       alert(e instanceof Error ? e.message : '송금 실패 처리에 실패했습니다.');
     } finally {
@@ -416,7 +417,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                           <div className="p-3 bg-rose-50 border border-rose-100 rounded-lg text-[12px] text-rose-700 space-y-1">
                             <p>송금 실패 처리됨 · {failedAt}</p>
                             {failReason && <p>사유: {failReason}</p>}
-                            <p className="text-rose-500">사용자가 계좌를 수정하면 확인 후 다시 송금하고 송금 완료 처리하세요.</p>
+                            <p className="text-rose-500">환불 전에 실패 처리된 건입니다. 송금 실패 처리를 다시 누르면 환불되고 결제가 막힙니다.</p>
                           </div>
                         )}
                         <p className="text-[12px] text-gray-400">
@@ -435,7 +436,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                           disabled={receiptBusy}
                           className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-rose-200 text-rose-600 rounded-lg hover:bg-rose-50 transition-colors text-[13px] disabled:opacity-60"
                         >
-                          {failedAt ? '송금 실패 다시 알리기' : '송금 실패 처리'}
+                          송금 실패 처리 (환불)
                         </button>
                       </div>
                     ) : (
