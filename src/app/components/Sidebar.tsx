@@ -1,5 +1,7 @@
 import React from 'react';
-import { LayoutDashboard, Users, Receipt, FileCheck, PanelLeftClose, PanelLeft } from 'lucide-react';
+import { LayoutDashboard, Users, Receipt, FileCheck, Send, PanelLeftClose, PanelLeft } from 'lucide-react';
+import { mockTransactions } from '../data/mockData';
+import { isTodayTransfer } from '../types';
 import type { PageType } from './AdminLayout';
 import svgPaths from '../imports/svg-1gdbnbe3zj';
 import easyrentLogo from '../assets/brand-easyrent.png';
@@ -13,11 +15,13 @@ interface SidebarProps {
 }
 
 export function Sidebar({ currentPage, onPageChange, isCollapsed, onToggleCollapse }: SidebarProps) {
-  const menuItems = [
-    { id: 'dashboard' as PageType, icon: LayoutDashboard, label: '대시보드' },
-    { id: 'contracts' as PageType, icon: FileCheck, label: '계약서 검수' },
-    { id: 'members' as PageType, icon: Users, label: '회원 관리' },
-    { id: 'transactions' as PageType, icon: Receipt, label: '거래 내역' },
+  const todayCount = mockTransactions.filter(isTodayTransfer).length;
+  const menuItems: { id: PageType; icon: typeof Send; label: string; count?: number }[] = [
+    { id: 'dashboard', icon: LayoutDashboard, label: '대시보드' },
+    { id: 'contracts', icon: FileCheck, label: '계약서 검수' },
+    { id: 'members', icon: Users, label: '회원 관리' },
+    { id: 'transactions', icon: Receipt, label: '거래 내역' },
+    { id: 'today-transfers', icon: Send, label: '오늘 송금건', count: todayCount },
   ];
 
   return (
@@ -57,9 +61,17 @@ export function Sidebar({ currentPage, onPageChange, isCollapsed, onToggleCollap
                   : 'text-gray-400 hover:bg-white/[0.06] hover:text-gray-200'
               }`}
             >
-              <Icon className="w-[18px] h-[18px] flex-shrink-0" />
+              <span className="relative flex-shrink-0">
+                <Icon className="w-[18px] h-[18px]" />
+                {isCollapsed && !!item.count && (
+                  <span className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[10px] leading-4 text-center">{item.count}</span>
+                )}
+              </span>
               {!isCollapsed && (
                 <span className="ml-2.5 text-[13px] whitespace-nowrap">{item.label}</span>
+              )}
+              {!isCollapsed && item.count !== undefined && (
+                <span className={`ml-auto min-w-5 h-5 px-1.5 rounded-full text-[11px] leading-5 text-center ${item.count > 0 ? 'bg-red-500 text-white' : 'bg-white/10 text-gray-400'}`}>{item.count}</span>
               )}
             </button>
           );

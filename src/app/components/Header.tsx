@@ -18,6 +18,7 @@ const pageLabels: Record<PageType, string> = {
   dashboard: '대시보드',
   members: '회원 관리',
   transactions: '거래 내역',
+  'today-transfers': '오늘 송금건',
   contracts: '계약서 검수',
   'member-detail': '회원 상세',
 };

@@ -271,6 +271,12 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                   <h3 className="text-[14px] text-gray-900 mb-4 pb-3 border-b border-gray-100">결제 정보</h3>
                   <div className="space-y-2.5 text-[13px]">
                     <div className="flex justify-between"><span className="text-gray-500">결제 유형</span><span className="text-gray-900">{transaction.paymentType || '-'}</span></div>
+                    {transaction.type === 'payment' && (
+                      <div className="flex justify-between"><span className="text-gray-500">정산 방식</span><span className={transaction.preSettlement ? 'text-orange-600' : 'text-gray-900'}>{transaction.preSettlement ? '선정산' : '일반정산'}</span></div>
+                    )}
+                    {transaction.type === 'payment' && (
+                      <div className="flex justify-between"><span className="text-gray-500">송금 예정일</span><span className="text-gray-900">{transaction.dueDate || '-'}</span></div>
+                    )}
                     <div className="flex justify-between"><span className="text-gray-500">승인 일시</span><span className="text-gray-900">{transaction.date}</span></div>
                     <div className="flex justify-between"><span className="text-gray-500">월세 납부일</span><span className="text-gray-900">{transaction.paymentDay || '-'}</span></div>
                     <div className="flex justify-between"><span className="text-gray-500">다음 결제일</span><span className="text-gray-900">{transaction.nextPaymentDate || '-'}</span></div>

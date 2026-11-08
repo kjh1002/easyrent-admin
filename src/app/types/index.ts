@@ -1,6 +1,6 @@
 export type ContractStatus = 'pending' | 'approved' | 'rejected';
 
-export type PageType = 'dashboard' | 'members' | 'transactions' | 'contracts' | 'member-detail';
+export type PageType = 'dashboard' | 'members' | 'transactions' | 'today-transfers' | 'contracts' | 'member-detail';
 
 /**
  * 회원 상태.
@@ -27,6 +27,12 @@ export const transferStatus = (tx: Transaction): Transaction['status'] => {
   if (tx.status !== 'completed') return tx.status;
   if (tx.transferCompleted) return 'completed';
   return tx.transferFailedAt ? 'transfer_failed' : 'transferring';
+};
+
+export const isTodayTransfer = (tx: Transaction): boolean => {
+  const st = transferStatus(tx);
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  return (st === 'transferring' || st === 'transfer_failed') && !!tx.dueDate && tx.dueDate <= today;
 };
 
 export interface Transaction {
@@ -61,6 +67,8 @@ export interface Transaction {
   serviceFee?: number; // 수수료
   tenantAddress?: string; // "우리집 (서울특별시 ...)"
   depositorName?: string;
+  preSettlement?: boolean;
+  dueDate?: string;
   payeeName?: string; // 수취인(예금주)
   payeeBank?: string; // 수취 은행
   payeeAccount?: string; // 수취 계좌번호

@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { Search, Download, CreditCard, FileSpreadsheet } from 'lucide-react';
 import { mockMembers, mockTransactions } from '../data/mockData';
-import { transferStatus, type Transaction } from '../types';
+import { transferStatus, isTodayTransfer, type Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
 import { fetchTransferSheet, recordExport } from '../api/adminApi';
 
 const TRANSFER_SHEET_MAX = 10;
 
-export function TransactionsPage() {
+export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean }) {
+  const baseTransactions = todayOnly ? mockTransactions.filter(isTodayTransfer) : mockTransactions;
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
@@ -58,7 +59,7 @@ export function TransactionsPage() {
     }
   };
 
-  const filteredTransactions = mockTransactions.filter(transaction => {
+  const filteredTransactions = baseTransactions.filter(transaction => {
     const member = mockMembers.find(m => m.code === transaction.memberCode);
     
     const matchesSearch = 
@@ -80,6 +81,8 @@ export function TransactionsPage() {
         '회원코드': tx.memberCode,
         '회원명': member?.name || '-',
         '거래유형': tx.type === 'payment' ? '결제' : '환불',
+        '정산방식': tx.type === 'payment' ? (tx.preSettlement ? '선정산' : '일반정산') : '-',
+        '송금예정일': tx.dueDate || '-',
         '금액': tx.amount.toLocaleString() + '원',
         '상태': getStatusText(transferStatus(tx)),
         '카드번호': tx.cardNumber,
@@ -169,8 +172,8 @@ export function TransactionsPage() {
     <div className="p-6 lg:p-8 max-w-[1480px] mx-auto space-y-5">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] text-gray-900 tracking-[-0.3px]">거래 내역</h1>
-          <p className="text-[13px] text-gray-400 mt-1">모든 결제 및 환불 내역을 실시간으로 확인하세요.</p>
+          <h1 className="text-[22px] text-gray-900 tracking-[-0.3px]">{todayOnly ? '오늘 송금건' : '거래 내역'}</h1>
+          <p className="text-[13px] text-gray-400 mt-1">{todayOnly ? '송금일이 오늘이거나 지났는데 아직 송금 완료되지 않은 결제입니다.' : '모든 결제 및 환불 내역을 실시간으로 확인하세요.'}</p>
         </div>
       </div>
 
@@ -233,7 +236,7 @@ export function TransactionsPage() {
                 {statusTabs.map((tab) => {
                   const isActive = statusFilter === tab.id;
                   // 뱃지 수는 현재 켜진 유형 필터를 반영 — 클릭 시 실제 보이는 행 수와 일치.
-                  const count = mockTransactions.filter(t =>
+                  const count = baseTransactions.filter(t =>
                     (tab.id === 'all' || transferStatus(t) === tab.id) &&
                     (typeFilter === 'all' || t.type === typeFilter)
                   ).length;
@@ -262,7 +265,7 @@ export function TransactionsPage() {
               {typeTabs.map((tab) => {
                 const isActive = typeFilter === tab.id;
                 // 뱃지 수는 현재 켜진 상태 필터를 반영 — 클릭 시 실제 보이는 행 수와 일치.
-                const count = mockTransactions.filter(t =>
+                const count = baseTransactions.filter(t =>
                   (tab.id === 'all' || t.type === tab.id) &&
                   (statusFilter === 'all' || transferStatus(t) === statusFilter)
                 ).length;
@@ -333,6 +336,9 @@ export function TransactionsPage() {
                           <div>
                             <div className="text-[13px] text-gray-900">{transaction.date}</div>
                             <div className="text-[11px] text-gray-400 mt-0.5 font-mono">{transaction.cardNumber}</div>
+                            {todayOnly && transaction.dueDate && (
+                              <div className="text-[11px] text-gray-500 mt-0.5">송금일 {transaction.dueDate}</div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -344,7 +350,12 @@ export function TransactionsPage() {
                       </td>
                       <td className="px-5 py-3.5">
                         {transaction.type === 'payment' ? (
-                          <span className="text-[12px] text-blue-600 bg-blue-50 px-2 py-0.5 rounded">결제</span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="text-[12px] text-blue-600 bg-blue-50 px-2 py-0.5 rounded">결제</span>
+                            {transaction.preSettlement && (
+                              <span className="text-[12px] text-orange-600 bg-orange-50 px-2 py-0.5 rounded">선정산</span>
+                            )}
+                          </span>
                         ) : (
                           <span className="text-[12px] text-violet-600 bg-violet-50 px-2 py-0.5 rounded">환불</span>
                         )}

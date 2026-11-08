@@ -79,7 +79,8 @@ export function AdminLayout({ adminName, onLogout }: AdminLayoutProps) {
         <main className="flex-1 overflow-auto">
           {currentPage === 'dashboard' && <Dashboard onNavigate={navigate} />}
           {currentPage === 'members' && <MembersPage onViewDetail={handleNavigateToMemberDetail} />}
-          {currentPage === 'transactions' && <TransactionsPage />}
+          {currentPage === 'transactions' && <TransactionsPage key="all" />}
+          {currentPage === 'today-transfers' && <TransactionsPage key="today" todayOnly />}
           {currentPage === 'contracts' && <ContractReviewPage />}
           {currentPage === 'member-detail' && selectedMemberCode && (
             <MemberDetailPage 
