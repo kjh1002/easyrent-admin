@@ -213,7 +213,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
       case 'unpaid':
         return <span className="bg-red-50 px-3 py-1.5 rounded-md text-red-600 text-[13px]">미결제</span>;
       case 'transferring':
-        return <span className="bg-blue-50 px-3 py-1.5 rounded-md text-blue-600 text-[13px]">송금중</span>;
+        return <span className="bg-blue-50 px-3 py-1.5 rounded-md text-blue-600 text-[13px]">송금 필요</span>;
       case 'cancelled':
         return <span className="bg-gray-100 px-3 py-1.5 rounded-md text-gray-500 text-[13px]">취소됨</span>;
       case 'transfer_failed':

@@ -30,9 +30,8 @@ export const transferStatus = (tx: Transaction): Transaction['status'] => {
 };
 
 export const isTodayTransfer = (tx: Transaction): boolean => {
-  const st = transferStatus(tx);
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
-  return (st === 'transferring' || st === 'transfer_failed') && !!tx.dueDate && tx.dueDate <= today;
+  return transferStatus(tx) === 'transferring' && !!tx.dueDate && tx.dueDate <= today;
 };
 
 export interface Transaction {

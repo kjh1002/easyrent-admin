@@ -111,7 +111,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
       case 'inspection_pending': return '검수대기';
       case 'registering': return '등록중';
       case 'unpaid': return '미결제';
-      case 'transferring': return '송금중';
+      case 'transferring': return '송금 필요';
       case 'cancelled': return '취소됨';
       case 'transfer_failed': return '송금 실패';
       default: return status;
@@ -135,7 +135,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
       case 'unpaid':
         return <span className="px-2 py-0.5 bg-red-50 text-red-600 rounded text-[12px]">미결제</span>;
       case 'transferring':
-        return <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded text-[12px]">송금중</span>;
+        return <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded text-[12px]">송금 필요</span>;
       case 'cancelled':
         return <span className="px-2 py-0.5 bg-gray-100 text-gray-500 rounded text-[12px]">취소됨</span>;
       case 'transfer_failed':
@@ -154,7 +154,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
     { id: 'registering', label: '등록중' },
     { id: 'unpaid', label: '미결제' },
     { id: 'inspection_pending', label: '검수대기' },
-    { id: 'transferring', label: '송금중' },
+    { id: 'transferring', label: '송금 필요' },
     { id: 'completed', label: '송금 완료' },
     { id: 'pending', label: '대기중' },
     { id: 'failed', label: '실패' },
@@ -173,7 +173,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
           <h1 className="text-[22px] text-gray-900 tracking-[-0.3px]">{todayOnly ? '오늘 송금건' : '거래 내역'}</h1>
-          <p className="text-[13px] text-gray-400 mt-1">{todayOnly ? '송금일이 오늘이거나 지났는데 아직 송금 완료되지 않은 결제입니다.' : '모든 결제 및 환불 내역을 실시간으로 확인하세요.'}</p>
+          <p className="text-[13px] text-gray-400 mt-1">{todayOnly ? '송금일이 오늘이거나 지났는데 아직 송금하지 않은 결제입니다. 송금 실패 건은 사용자가 계좌를 고치면 다시 표시됩니다.' : '모든 결제 및 환불 내역을 실시간으로 확인하세요.'}</p>
         </div>
       </div>
 

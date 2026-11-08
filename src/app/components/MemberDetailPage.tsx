@@ -146,7 +146,7 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
       case 'unpaid':
         return <span className="px-2 py-0.5 rounded text-[11px] bg-red-50 text-red-600">미결제</span>;
       case 'transferring':
-        return <span className="px-2 py-0.5 rounded text-[11px] bg-blue-50 text-blue-600">송금중</span>;
+        return <span className="px-2 py-0.5 rounded text-[11px] bg-blue-50 text-blue-600">송금 필요</span>;
       case 'cancelled':
         return <span className="px-2 py-0.5 rounded text-[11px] bg-gray-100 text-gray-500">취소됨</span>;
       case 'transfer_failed':
