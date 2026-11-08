@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Search, Download, UserCheck, Ban, UserX, ChevronDown, MessageSquare } from 'lucide-react';
-import { mockMembers, syncMembers } from '../data/mockData';
+import { mockMembers, syncMembers, useAdminDataVersion } from '../data/mockData';
 import { updateMemberStatus, exportMembers, type MemberStatusValue } from '../api/adminApi';
 import type { Member, MemberStatus } from '../types';
 import * as XLSX from 'xlsx';
@@ -12,6 +12,8 @@ interface MembersPageProps {
 
 export function MembersPage({ onViewDetail }: MembersPageProps) {
   const [members, setMembers] = useState<Member[]>(mockMembers);
+  const dataVersion = useAdminDataVersion();
+  useEffect(() => setMembers(mockMembers), [dataVersion]);
   useEffect(() => syncMembers(members), [members]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<MemberStatus | 'all'>('all');

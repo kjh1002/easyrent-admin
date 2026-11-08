@@ -7,6 +7,20 @@ import { TransactionsPage } from './TransactionsPage';
 import { ContractReviewPage } from './ContractReviewPage';
 import { MemberDetailPage } from './MemberDetailPage';
 import type { PageType } from '../types';
+import { loadAdminData, useAdminDataVersion } from '../data/mockData';
+
+const REFRESH_INTERVAL_MS = 60_000;
+
+let refreshing = false;
+function refreshAdminData() {
+  if (refreshing) return;
+  refreshing = true;
+  loadAdminData()
+    .catch(() => {})
+    .finally(() => {
+      refreshing = false;
+    });
+}
 
 interface AdminLayoutProps {
   adminName: string;
@@ -24,7 +38,22 @@ export function AdminLayout({ adminName, onLogout }: AdminLayoutProps) {
   // 히스토리에 안 쌓여 뒤로가기가 앱 밖(이전 사이트)으로 나가버린다.
   // navigate() 로 전환할 때마다 pushState 로 항목을 쌓고, popstate(뒤로/앞으로 가기) 때는
   // push 없이 state 만 복원해 직전 어드민 페이지로 돌아가게 한다. 자식 컴포넌트 시그니처는 그대로.
+  useAdminDataVersion();
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshAdminData();
+    };
+    const timer = window.setInterval(onVisible, REFRESH_INTERVAL_MS);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   const navigate = useCallback((page: PageType, memberCode: string | null = null) => {
+    refreshAdminData();
     const cur = window.history.state as { page?: PageType; memberCode?: string | null } | null;
     // 같은 화면 재클릭(사이드바 현재 메뉴 등)은 히스토리 중복 방지.
     if (cur && cur.page === page && (cur.memberCode ?? null) === memberCode) return;

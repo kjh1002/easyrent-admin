@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Eye, CheckCircle, XCircle, Clock, Download, FileText, AlertCircle, Maximize2, ChevronLeft, ChevronRight, ShieldAlert, Trash2 } from 'lucide-react';
-import { mockMembers, mockContracts, syncContracts } from '../data/mockData';
+import { mockMembers, mockContracts, syncContracts, useAdminDataVersion } from '../data/mockData';
 import { approveContract, rejectContract, deleteContract, fetchContractFileUrl, fetchLandlordAccount, recordExport } from '../api/adminApi';
 import type { Contract, ContractStatus } from '../types';
 import * as XLSX from 'xlsx';
@@ -293,6 +293,8 @@ function nowStamp(): string {
 
 export function ContractReviewPage() {
   const [contracts, setContracts] = useState<Contract[]>(mockContracts);
+  const dataVersion = useAdminDataVersion();
+  React.useEffect(() => setContracts(mockContracts), [dataVersion]);
   React.useEffect(() => syncContracts(contracts), [contracts]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<ContractStatus | 'all'>('all');

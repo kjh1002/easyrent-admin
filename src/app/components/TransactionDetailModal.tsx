@@ -417,20 +417,24 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                           <div className="p-3 bg-rose-50 border border-rose-100 rounded-lg text-[12px] text-rose-700 space-y-1">
                             <p>송금 실패 처리됨 · {failedAt}</p>
                             {failReason && <p>사유: {failReason}</p>}
-                            <p className="text-rose-500">환불 전에 실패 처리된 건입니다. 송금 실패 처리를 다시 누르면 환불되고 결제가 막힙니다.</p>
+                            <p className="text-rose-500">아직 환불되지 않은 건입니다. 아래 버튼을 누르면 환불되고, 사용자는 계좌를 수정하기 전까지 결제할 수 없습니다.</p>
                           </div>
                         )}
-                        <p className="text-[12px] text-gray-400">
-                          이체확인증/결제코드는 선택입니다. 없이도 송금완료 처리할 수 있고 나중에 첨부할 수 있습니다.
-                        </p>
-                        {receiptInputs}
-                        <button
-                          onClick={handleCompleteTransfer}
-                          disabled={receiptBusy}
-                          className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-[13px] disabled:opacity-60"
-                        >
-                          {receiptBusy && <Loader2 className="w-4 h-4 animate-spin" />} 송금 완료 처리
-                        </button>
+                        {!failedAt && (
+                          <>
+                            <p className="text-[12px] text-gray-400">
+                              이체확인증/결제코드는 선택입니다. 없이도 송금완료 처리할 수 있고 나중에 첨부할 수 있습니다.
+                            </p>
+                            {receiptInputs}
+                            <button
+                              onClick={handleCompleteTransfer}
+                              disabled={receiptBusy}
+                              className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-[13px] disabled:opacity-60"
+                            >
+                              {receiptBusy && <Loader2 className="w-4 h-4 animate-spin" />} 송금 완료 처리
+                            </button>
+                          </>
+                        )}
                         <button
                           onClick={handleFailTransfer}
                           disabled={receiptBusy}
