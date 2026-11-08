@@ -330,11 +330,12 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                   <RevealGuard
                     targetType="TENANT_INFO"
                     targetId={transaction.id}
-                    fields={['name', 'email', 'phone', 'address']}
+                    fields={['name', 'depositorName', 'email', 'phone', 'address']}
                     label="임차인 정보"
                   >
                     <div className="space-y-2.5 text-[13px]">
                       <div className="flex justify-between"><span className="text-gray-500">이름</span><span className="text-gray-900">{member?.name || '-'}</span></div>
+                      <div className="flex justify-between"><span className="text-gray-500">입금자명</span><span className="text-gray-900">{transaction.depositorName || '-'}</span></div>
                       <div className="flex justify-between"><span className="text-gray-500">이메일</span><span className="text-gray-900">{member?.email || '-'}</span></div>
                       <div className="flex justify-between"><span className="text-gray-500">전화번호</span><span className="text-gray-900">{member?.phone || '-'}</span></div>
                       <div className="flex justify-between items-start">

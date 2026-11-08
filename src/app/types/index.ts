@@ -60,6 +60,7 @@ export interface Transaction {
   managementFee?: number; // 관리비
   serviceFee?: number; // 수수료
   tenantAddress?: string; // "우리집 (서울특별시 ...)"
+  depositorName?: string;
   payeeName?: string; // 수취인(예금주)
   payeeBank?: string; // 수취 은행
   payeeAccount?: string; // 수취 계좌번호
