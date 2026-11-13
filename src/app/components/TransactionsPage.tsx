@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Search, Download, CreditCard, FileSpreadsheet, Send } from 'lucide-react';
-import { mockMembers, mockTransactions } from '../data/mockData';
+import { loadAdminData, mockMembers, mockTransactions } from '../data/mockData';
 import { transferStatus, isTodayTransfer, type Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
-import { fetchTransferSheet, recordExport } from '../api/adminApi';
+import { fetchTransferSheet, recordExport, releaseBigsTransfer } from '../api/adminApi';
 import { BigsTransferRegisterModal } from './BigsTransferRegisterModal';
 
 const TRANSFER_SHEET_MAX = 10;
@@ -18,6 +18,16 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
   const [sheetIds, setSheetIds] = useState<string[]>([]);
   const [sheetBusy, setSheetBusy] = useState(false);
   const [showBigsRegister, setShowBigsRegister] = useState(false);
+
+  const handleRelease = async (tx: Transaction) => {
+    if (!confirm('빅스 관리 화면(계좌 > API 이체)에서 이 건을 이미 삭제한 경우에만 해제하세요.\n빅스에 건이 남아 있는 채로 해제하고 다시 등록하면 임대인에게 이중 송금될 수 있습니다.\n해제할까요?')) return;
+    try {
+      await releaseBigsTransfer(tx.id);
+      await loadAdminData();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : '등록 해제에 실패했습니다.');
+    }
+  };
 
   const toggleSheetId = (id: string) => {
     if (sheetIds.includes(id)) {
@@ -326,7 +336,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
                       onClick={() => setSelectedTransaction(transaction)}
                     >
                       <td className="pl-5 py-3.5" onClick={(e) => e.stopPropagation()}>
-                        {transferStatus(transaction) === 'transferring' && (
+                        {transferStatus(transaction) === 'transferring' && transaction.bigsTransferStatus !== 'REGISTERED' && (
                           <input
                             type="checkbox"
                             aria-label="송금 대상으로 선택"
@@ -376,7 +386,29 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
                         </span>
                       </td>
                       <td className="px-5 py-3.5">
-                        {getStatusBadge(transferStatus(transaction))}
+                        <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          {getStatusBadge(transferStatus(transaction))}
+                          {transferStatus(transaction) === 'transferring' && transaction.bigsTransferStatus === 'REGISTERED' && (
+                            <>
+                              <span className="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-[12px]">빅스 등록됨</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRelease(transaction)}
+                                className="text-[12px] text-gray-500 underline hover:text-gray-900"
+                              >
+                                등록 해제
+                              </button>
+                            </>
+                          )}
+                          {transferStatus(transaction) === 'transferring' && transaction.bigsTransferStatus === 'FAILED' && (
+                            <span
+                              className="px-2 py-0.5 bg-rose-50 text-rose-600 rounded text-[12px]"
+                              title={transaction.bigsTransferFailReason ?? undefined}
+                            >
+                              빅스 이체 실패{transaction.bigsTransferFailReason ? ` · ${transaction.bigsTransferFailReason}` : ''}
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -394,6 +426,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
           onClose={(registeredIds) => {
             setSheetIds(sheetIds.filter((id) => !registeredIds.includes(id)));
             setShowBigsRegister(false);
+            if (registeredIds.length > 0) void loadAdminData();
           }}
         />
       )}

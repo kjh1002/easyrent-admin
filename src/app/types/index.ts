@@ -80,6 +80,8 @@ export interface Transaction {
   hasReceipt?: boolean; // 이체확인증 파일 첨부됨
   bigsPaymentCode?: string | null; // 빅스페이먼츠 결제코드
   receiptUploadedAt?: string | null; // 증빙 첨부 시각
+  bigsTransferStatus?: 'REGISTERED' | 'SUCCESS' | 'FAILED' | 'CANCELED' | null;
+  bigsTransferFailReason?: string | null;
 }
 
 export interface Contract {

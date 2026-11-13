@@ -435,3 +435,9 @@ export function registerBigsTransfer(
     operator ? { operator } : undefined,
   );
 }
+
+export function releaseBigsTransfer(transactionId: string): Promise<{ released: number }> {
+  return api.post<{ released: number }>(
+    `/admin/payments/${paymentNumericId(transactionId)}/transfer/release`,
+  );
+}
