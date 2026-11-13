@@ -202,8 +202,7 @@ export function BigsTransferRegisterModal({ transactions, memberNames, onClose }
           </div>
 
           <p className="text-[12px] text-gray-500 leading-relaxed">
-            등록은 접수 단계입니다. 실제 송금은 빅스 관리 화면의 계좌 &gt; API 이체에서 실행해야 나가며, 결과는 이 화면에 자동으로 반영됩니다.
-            이체 금액은 결제 금액이 아니라 계약의 월세와 관리비 합계입니다.
+            실제 송금은 빅스 관리 화면의 계좌 &gt; API 이체에서 실행해야 됩니다.
           </p>
         </div>
 
