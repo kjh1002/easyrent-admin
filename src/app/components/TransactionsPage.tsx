@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Search, Download, CreditCard, FileSpreadsheet } from 'lucide-react';
+import { Search, Download, CreditCard, FileSpreadsheet, Send } from 'lucide-react';
 import { mockMembers, mockTransactions } from '../data/mockData';
 import { transferStatus, isTodayTransfer, type Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
 import { fetchTransferSheet, recordExport } from '../api/adminApi';
+import { BigsTransferRegisterModal } from './BigsTransferRegisterModal';
 
 const TRANSFER_SHEET_MAX = 10;
 
@@ -16,6 +17,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [sheetIds, setSheetIds] = useState<string[]>([]);
   const [sheetBusy, setSheetBusy] = useState(false);
+  const [showBigsRegister, setShowBigsRegister] = useState(false);
 
   const toggleSheetId = (id: string) => {
     if (sheetIds.includes(id)) {
@@ -225,6 +227,14 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
               <FileSpreadsheet className="w-3.5 h-3.5" />
               복수이체 양식 ({sheetIds.length}/{TRANSFER_SHEET_MAX})
             </button>
+            <button
+              onClick={() => setShowBigsRegister(true)}
+              disabled={sheetIds.length === 0 || sheetBusy}
+              className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Send className="w-3.5 h-3.5" />
+              빅스 이체 등록 ({sheetIds.length})
+            </button>
           </div>
 
           {/* 상태 필터 */}
@@ -298,7 +308,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-100">
-                  <th className="pl-5 py-3 w-8"><span className="sr-only">복수이체 선택</span></th>
+                  <th className="pl-5 py-3 w-8"><span className="sr-only">송금 대상 선택</span></th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">거래 정보</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">회원</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">유형</th>
@@ -319,7 +329,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
                         {transferStatus(transaction) === 'transferring' && (
                           <input
                             type="checkbox"
-                            aria-label="복수이체 양식에 추가"
+                            aria-label="송금 대상으로 선택"
                             checked={sheetIds.includes(transaction.id)}
                             onChange={() => toggleSheetId(transaction.id)}
                             className="w-4 h-4 accent-gray-900 cursor-pointer"
@@ -376,6 +386,17 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
           )}
         </div>
       </div>
+
+      {showBigsRegister && (
+        <BigsTransferRegisterModal
+          transactions={baseTransactions.filter((tx) => sheetIds.includes(tx.id))}
+          memberNames={Object.fromEntries(mockMembers.map((m) => [m.code, m.name]))}
+          onClose={(registeredIds) => {
+            setSheetIds(sheetIds.filter((id) => !registeredIds.includes(id)));
+            setShowBigsRegister(false);
+          }}
+        />
+      )}
 
       {selectedTransaction && (
         <TransactionDetailModal

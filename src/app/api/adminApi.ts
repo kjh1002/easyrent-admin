@@ -406,3 +406,32 @@ export function fetchReceiptUrl(transactionId: string): Promise<ReceiptUrlRespon
   const id = paymentNumericId(transactionId);
   return api.get<ReceiptUrlResponse>(`/admin/payments/${id}/receipt-url`);
 }
+
+export interface TransferOperators {
+  enabled: boolean;
+  operators: string[];
+}
+
+/** 빅스 이체 요청자(TA 사용자) 이름 목록과 연동 활성 여부. */
+export function fetchTransferOperators(): Promise<TransferOperators> {
+  return api.get<TransferOperators>('/admin/payments/transfer/operators');
+}
+
+export interface BigsTransferRegisterResponse {
+  message: string;
+  transferRequestId: number;
+  bigsRequestId: string;
+  amount: number;
+  bankCode: string;
+}
+
+/** 빅스페이먼츠 이체 등록 (접수 단계 — 실제 송금 결과는 웹훅으로 자동 반영된다). */
+export function registerBigsTransfer(
+  transactionId: string,
+  operator?: string,
+): Promise<BigsTransferRegisterResponse> {
+  return api.post<BigsTransferRegisterResponse>(
+    `/admin/payments/${paymentNumericId(transactionId)}/transfer/register`,
+    operator ? { operator } : undefined,
+  );
+}
