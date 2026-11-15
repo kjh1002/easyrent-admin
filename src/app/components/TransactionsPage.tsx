@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Download, CreditCard, FileSpreadsheet, Send } from 'lucide-react';
 import { loadAdminData, mockMembers, mockTransactions } from '../data/mockData';
-import { transferStatus, isTodayTransfer, type Transaction } from '../types';
+import { transferStatus, isTodayTransfer, isCancelRequested, type Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
 import { fetchTransferSheet, recordExport, releaseBigsTransfer } from '../api/adminApi';
@@ -18,8 +18,10 @@ const settlementOf = (tx: Transaction) => (tx.type !== 'payment' ? null : tx.pre
 // 임대인 송금액 = 월세 + 관리비 (백엔드 TransferService 의 이체 금액과 같은 기준, 결제금액·수수료 아님)
 const transferAmount = (tx: Transaction) => (tx.rentAmount ?? 0) + (tx.managementFee ?? 0);
 
-export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean }) {
-  const baseTransactions = todayOnly ? mockTransactions.filter(isTodayTransfer) : mockTransactions;
+export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { todayOnly?: boolean; cancelOnly?: boolean }) {
+  const baseTransactions = cancelOnly
+    ? mockTransactions.filter(isCancelRequested)
+    : todayOnly ? mockTransactions.filter(isTodayTransfer) : mockTransactions;
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
@@ -137,6 +139,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
       case 'transferring': return '송금 필요';
       case 'cancelled': return '취소됨';
       case 'transfer_failed': return '송금 실패';
+      case 'cancel_requested': return '취소 요청';
       default: return status;
     }
   };
@@ -163,6 +166,8 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
         return <span className="px-2 py-0.5 bg-gray-100 text-gray-500 rounded text-[12px]">취소됨</span>;
       case 'transfer_failed':
         return <span className="px-2 py-0.5 bg-rose-50 text-rose-600 rounded text-[12px]">송금 실패</span>;
+      case 'cancel_requested':
+        return <span className="px-2 py-0.5 bg-red-500 text-white rounded text-[12px]">취소 요청</span>;
       default:
         return <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-[12px]">{status}</span>;
     }
@@ -185,6 +190,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
     { id: 'failed', label: '실패' },
     { id: 'cancelled', label: '취소됨' },
     { id: 'transfer_failed', label: '송금 실패' },
+    { id: 'cancel_requested', label: '취소 요청' },
   ];
 
   const typeTabs = [
@@ -197,8 +203,8 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
     <div className="p-6 lg:p-8 max-w-[1480px] mx-auto space-y-5">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] text-gray-900 tracking-[-0.3px]">{todayOnly ? '오늘 송금건' : '거래 내역'}</h1>
-          <p className="text-[13px] text-gray-400 mt-1">{todayOnly ? '송금일이 오늘이거나 지났는데 아직 송금하지 않은 결제입니다. 송금 실패 건은 사용자가 계좌를 고치면 다시 표시됩니다.' : '모든 결제 및 환불 내역을 실시간으로 확인하세요.'}</p>
+          <h1 className="text-[22px] text-gray-900 tracking-[-0.3px]">{cancelOnly ? '취소 요청' : todayOnly ? '오늘 송금건' : '거래 내역'}</h1>
+          <p className="text-[13px] text-gray-400 mt-1">{cancelOnly ? '사용자가 취소를 눌렀지만 다날 취소가 실패한 결제입니다. 건을 열어 취소를 재시도하고, 안 되면 다날에 메일로 요청하세요.' : todayOnly ? '송금일이 오늘이거나 지났는데 아직 송금하지 않은 결제입니다. 송금 실패 건은 사용자가 계좌를 고치면 다시 표시됩니다.' : '모든 결제 및 환불 내역을 실시간으로 확인하세요.'}</p>
         </div>
       </div>
 

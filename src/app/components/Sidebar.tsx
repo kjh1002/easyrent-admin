@@ -1,7 +1,7 @@
 import React from 'react';
-import { LayoutDashboard, Users, Receipt, FileCheck, Send, PanelLeftClose, PanelLeft } from 'lucide-react';
+import { LayoutDashboard, Users, Receipt, FileCheck, Send, Undo2, PanelLeftClose, PanelLeft } from 'lucide-react';
 import { mockTransactions } from '../data/mockData';
-import { isTodayTransfer } from '../types';
+import { isTodayTransfer, isCancelRequested } from '../types';
 import type { PageType } from './AdminLayout';
 import svgPaths from '../imports/svg-1gdbnbe3zj';
 import easyrentLogo from '../assets/brand-easyrent.png';
@@ -22,6 +22,7 @@ export function Sidebar({ currentPage, onPageChange, isCollapsed, onToggleCollap
     { id: 'members', icon: Users, label: '회원 관리' },
     { id: 'transactions', icon: Receipt, label: '거래 내역' },
     { id: 'today-transfers', icon: Send, label: '오늘 송금건', count: todayCount },
+    { id: 'cancel-requests', icon: Undo2, label: '취소 요청', count: mockTransactions.filter(isCancelRequested).length },
   ];
 
   return (

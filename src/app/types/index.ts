@@ -1,6 +1,6 @@
 export type ContractStatus = 'pending' | 'approved' | 'rejected';
 
-export type PageType = 'dashboard' | 'members' | 'transactions' | 'today-transfers' | 'contracts' | 'member-detail';
+export type PageType = 'dashboard' | 'members' | 'transactions' | 'today-transfers' | 'cancel-requests' | 'contracts' | 'member-detail';
 
 /**
  * 회원 상태.
@@ -25,9 +25,12 @@ export interface Member {
 export const transferStatus = (tx: Transaction): Transaction['status'] => {
   if (tx.type === 'refund') return 'cancelled';
   if (tx.status !== 'completed') return tx.status;
+  if (tx.cancelRequested) return 'cancel_requested';
   if (tx.transferCompleted) return 'completed';
   return tx.transferFailedAt ? 'transfer_failed' : 'transferring';
 };
+
+export const isCancelRequested = (tx: Transaction): boolean => transferStatus(tx) === 'cancel_requested';
 
 export const isTodayTransfer = (tx: Transaction): boolean => {
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
@@ -50,6 +53,7 @@ export interface Transaction {
     | 'unpaid'
     | 'transferring'
     | 'cancelled'
+    | 'cancel_requested'
     | 'transfer_failed';
   cardNumber: string;
   memo?: string;
@@ -82,6 +86,11 @@ export interface Transaction {
   receiptUploadedAt?: string | null; // 증빙 첨부 시각
   bigsTransferStatus?: 'REGISTERED' | 'SUCCESS' | 'FAILED' | 'CANCELED' | null;
   bigsTransferFailReason?: string | null;
+
+  // 사용자 취소 요청이 다날 취소 실패로 보류된 건 — 취소 재시도 또는 다날 메일 요청 대상
+  cancelRequested?: boolean;
+  cancelRequestedAt?: string | null;
+  cpid?: string | null; // 다날 CPID (cancelRequested 건에만)
 }
 
 export interface Contract {

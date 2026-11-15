@@ -196,6 +196,32 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
     }
   };
 
+  // 다날 취소 요청 메일 양식 (CPID / 원거래일자 / TID / 승인번호 / 원거래금액 / 취소요청금액). 전액 취소만 지원.
+  const danalMailText = [
+    '안녕하세요, 노드코퍼레이션입니다.',
+    '아래 거래 건의 결제 취소를 요청드립니다.',
+    '',
+    `CPID: ${transaction.cpid ?? ''}`,
+    `원거래일자: ${transaction.date.slice(0, 10)}`,
+    `TID: ${transaction.approvalNumber ?? ''}`,
+    '승인번호: ', // 카드 승인번호는 저장하지 않는다 — 다날 가맹점 관리자에서 확인해 채운다
+    `원거래금액: ${transaction.amount.toLocaleString()}원`,
+    `취소요청금액: ${transaction.amount.toLocaleString()}원 (전액)`,
+    '',
+    '감사합니다.',
+  ].join('\n');
+
+  const finishCancel = async (pgAlreadyCanceled: boolean) => {
+    if (pgAlreadyCanceled && !confirm('다날에서 이 결제가 실제로 취소된 것을 확인하셨나요?\n다날 API 호출 없이 취소 완료 처리하고 사용자에게 취소 알림을 보냅니다.')) return;
+    try {
+      await cancelTransaction(transaction.id, undefined, pgAlreadyCanceled);
+      alert('결제가 취소되었습니다. 사용자에게 취소 알림이 발송됩니다.');
+      window.location.reload();
+    } catch (e) {
+      alert('다날 취소에 실패했습니다. 다날 요청 문구를 복사해 메일로 취소를 요청하세요.');
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
@@ -218,6 +244,8 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
         return <span className="bg-gray-100 px-3 py-1.5 rounded-md text-gray-500 text-[13px]">취소됨</span>;
       case 'transfer_failed':
         return <span className="bg-rose-50 px-3 py-1.5 rounded-md text-rose-600 text-[13px]">송금 실패</span>;
+      case 'cancel_requested':
+        return <span className="bg-red-500 px-3 py-1.5 rounded-md text-white text-[13px]">취소 요청</span>;
       default:
         return <span className="bg-gray-100 px-3 py-1.5 rounded-md text-gray-600 text-[13px]">{status}</span>;
     }
@@ -258,6 +286,20 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                 </div>
                 {getStatusBadge(transferStatus(transaction))}
               </div>
+              {transferStatus(transaction) === 'cancel_requested' && (
+                <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-4 space-y-3">
+                  <p className="text-[13px] text-red-700">
+                    사용자가 취소를 요청했지만 다날 취소가 실패한 건입니다{transaction.cancelRequestedAt ? ` (요청 ${transaction.cancelRequestedAt})` : ''}.
+                    임대인 송금은 막혀 있습니다. 먼저 취소를 재시도하고, 안 되면 아래 문구로 다날에 메일을 보내세요.
+                  </p>
+                  <pre className="whitespace-pre-wrap rounded bg-white border border-red-100 p-3 text-[12px] text-gray-700 font-mono">{danalMailText}</pre>
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={() => finishCancel(false)} className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 text-[13px]">취소 재시도</button>
+                    <button onClick={() => navigator.clipboard.writeText(danalMailText).then(() => alert('복사되었습니다.'))} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-[13px]">다날 요청 문구 복사</button>
+                    <button onClick={() => finishCancel(true)} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-[13px]">다날 취소 확인 후 완료 처리</button>
+                  </div>
+                </div>
+              )}
               <div className="flex items-center gap-4 text-[13px] text-gray-500">
                 <span>회원코드: <span className="text-gray-700 font-mono">{transaction.memberCode}</span></span>
                 <span>회원명: <span className="text-gray-700">{member?.name || '-'}</span></span>

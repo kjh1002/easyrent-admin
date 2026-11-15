@@ -110,6 +110,7 @@ export function AdminLayout({ adminName, onLogout }: AdminLayoutProps) {
           {currentPage === 'members' && <MembersPage onViewDetail={handleNavigateToMemberDetail} />}
           {currentPage === 'transactions' && <TransactionsPage key="all" />}
           {currentPage === 'today-transfers' && <TransactionsPage key="today" todayOnly />}
+          {currentPage === 'cancel-requests' && <TransactionsPage key="cancel" cancelOnly />}
           {currentPage === 'contracts' && <ContractReviewPage />}
           {currentPage === 'member-detail' && selectedMemberCode && (
             <MemberDetailPage 

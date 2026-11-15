@@ -212,10 +212,14 @@ export function rejectContract(contractId: string, reason: string): Promise<unkn
 }
 
 /** 결제 강제 취소 (임대인 송금 전만 가능). 사유 선택. */
-export function cancelTransaction(transactionId: string, reason?: string): Promise<unknown> {
+export function cancelTransaction(
+  transactionId: string,
+  reason?: string,
+  pgAlreadyCanceled = false, // 다날이 메일 요청으로 이미 취소한 '취소 요청' 건 — 다날 API 호출 없이 마무리
+): Promise<unknown> {
   return api.post(
     `/admin/console/transactions/${encodeURIComponent(transactionId)}/cancel`,
-    reason ? { reason } : {},
+    { ...(reason ? { reason } : {}), ...(pgAlreadyCanceled ? { pgAlreadyCanceled: true } : {}) },
   );
 }
 
