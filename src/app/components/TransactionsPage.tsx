@@ -9,11 +9,22 @@ import { BigsTransferRegisterModal } from './BigsTransferRegisterModal';
 
 const TRANSFER_SHEET_MAX = 10;
 
+// 정산방식별 출금 지급계좌(빅스). 환불 건은 송금 대상이 아니라 null.
+const SETTLEMENTS = [
+  { id: 'normal', label: '일반정산', account: '[일] 노드_지급계좌', badge: 'text-gray-600 bg-gray-100', accent: 'text-gray-900' },
+  { id: 'pre', label: '선정산', account: '[선] 노드_지급계좌', badge: 'text-white bg-orange-500', accent: 'text-orange-600' },
+] as const;
+const settlementOf = (tx: Transaction) => (tx.type !== 'payment' ? null : tx.preSettlement ? 'pre' : 'normal');
+// 임대인 송금액 = 월세 + 관리비 (백엔드 TransferService 의 이체 금액과 같은 기준, 결제금액·수수료 아님)
+const transferAmount = (tx: Transaction) => (tx.rentAmount ?? 0) + (tx.managementFee ?? 0);
+
 export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean }) {
   const baseTransactions = todayOnly ? mockTransactions.filter(isTodayTransfer) : mockTransactions;
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [settleFilter, setSettleFilter] = useState<string>('all');
+  const matchesSettle = (t: Transaction) => settleFilter === 'all' || settlementOf(t) === settleFilter;
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [sheetIds, setSheetIds] = useState<string[]>([]);
   const [sheetBusy, setSheetBusy] = useState(false);
@@ -82,7 +93,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
     const matchesStatus = statusFilter === 'all' || transferStatus(transaction) === statusFilter;
     const matchesType = typeFilter === 'all' || transaction.type === typeFilter;
     
-    return matchesSearch && matchesStatus && matchesType;
+    return matchesSearch && matchesStatus && matchesType && matchesSettle(transaction);
   }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const handleExport = async () => {
@@ -157,9 +168,11 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
     }
   };
 
-  const totalAmount = filteredTransactions
-    .filter(tx => tx.status === 'completed')
-    .reduce((sum, tx) => sum + tx.amount, 0);
+  // 정산방식 × (송금 필요 | 송금 완료) 건수·송금액. 현재 필터 결과 기준.
+  const settleSummary = (kind: string, status: string) => {
+    const rows = filteredTransactions.filter(tx => settlementOf(tx) === kind && transferStatus(tx) === status);
+    return { count: rows.length, amount: rows.reduce((sum, tx) => sum + transferAmount(tx), 0) };
+  };
 
   const statusTabs = [
     { id: 'all', label: '전체' },
@@ -194,17 +207,27 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
         <div className="bg-white rounded-xl border border-gray-200/80 p-5">
           <p className="text-[12px] text-gray-400 mb-1">총 거래 건수</p>
           <p className="text-[24px] text-gray-900 tracking-tight">{filteredTransactions.length}<span className="text-[14px] text-gray-400 ml-0.5">건</span></p>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-200/80 p-5">
-          <p className="text-[12px] text-gray-400 mb-1">결제 완료 금액</p>
-          <p className="text-[24px] text-blue-600 tracking-tight">{totalAmount.toLocaleString()}<span className="text-[14px] text-gray-400 ml-0.5">원</span></p>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-200/80 p-5">
-          <p className="text-[12px] text-gray-400 mb-1">대기중인 거래</p>
-          <p className="text-[24px] text-amber-600 tracking-tight">
-            {filteredTransactions.filter(tx => tx.status === 'pending').length}<span className="text-[14px] text-gray-400 ml-0.5">건</span>
+          <p className="text-[12px] text-gray-400 mt-2">
+            대기중 <span className="text-amber-600">{filteredTransactions.filter(tx => tx.status === 'pending').length}건</span>
           </p>
         </div>
+        {SETTLEMENTS.map((s) => {
+          const need = settleSummary(s.id, 'transferring');
+          const done = settleSummary(s.id, 'completed');
+          return (
+            <div key={s.id} className={`bg-white rounded-xl border p-5 ${s.id === 'pre' ? 'border-orange-200' : 'border-gray-200/80'}`}>
+              <div className="flex items-center gap-2 mb-1">
+                <span className={`text-[12px] px-2 py-0.5 rounded ${s.badge}`}>{s.label}</span>
+                <span className="text-[11px] text-gray-400">{s.account}</span>
+              </div>
+              <p className="text-[12px] text-gray-400 mt-2">송금 필요 {need.count}건</p>
+              <p className={`text-[24px] tracking-tight ${s.accent}`}>{need.amount.toLocaleString()}<span className="text-[14px] text-gray-400 ml-0.5">원</span></p>
+              <p className="text-[12px] text-gray-400 mt-2">
+                송금 완료 {done.count}건 · <span className="text-gray-600">{done.amount.toLocaleString()}원</span>
+              </p>
+            </div>
+          );
+        })}
       </div>
 
       <div className="bg-white rounded-xl border border-gray-200/80 flex flex-col">
@@ -258,7 +281,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
                   // 뱃지 수는 현재 켜진 유형 필터를 반영 — 클릭 시 실제 보이는 행 수와 일치.
                   const count = baseTransactions.filter(t =>
                     (tab.id === 'all' || transferStatus(t) === tab.id) &&
-                    (typeFilter === 'all' || t.type === typeFilter)
+                    (typeFilter === 'all' || t.type === typeFilter) && matchesSettle(t)
                   ).length;
                   return (
                     <button
@@ -287,12 +310,40 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
                 // 뱃지 수는 현재 켜진 상태 필터를 반영 — 클릭 시 실제 보이는 행 수와 일치.
                 const count = baseTransactions.filter(t =>
                   (tab.id === 'all' || t.type === tab.id) &&
-                  (statusFilter === 'all' || transferStatus(t) === statusFilter)
+                  (statusFilter === 'all' || transferStatus(t) === statusFilter) && matchesSettle(t)
                 ).length;
                 return (
                   <button
                     key={tab.id}
                     onClick={() => setTypeFilter(tab.id)}
+                    className={`px-3 py-1.5 rounded-md text-[13px] transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+                      isActive ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-200'
+                    }`}
+                  >
+                    {tab.label}
+                    <span className={`text-[11px] ${isActive ? 'text-gray-300' : 'text-gray-400'}`}>{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 정산방식 필터 */}
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-gray-400 uppercase tracking-wider shrink-0">정산</span>
+            <div className="w-px h-4 bg-gray-300 shrink-0" />
+            <div className="flex items-center gap-1">
+              {[{ id: 'all', label: '전체' }, ...SETTLEMENTS].map((tab) => {
+                const isActive = settleFilter === tab.id;
+                const count = baseTransactions.filter(t =>
+                  (tab.id === 'all' || settlementOf(t) === tab.id) &&
+                  (statusFilter === 'all' || transferStatus(t) === statusFilter) &&
+                  (typeFilter === 'all' || t.type === typeFilter)
+                ).length;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setSettleFilter(tab.id)}
                     className={`px-3 py-1.5 rounded-md text-[13px] transition-colors flex items-center gap-1.5 whitespace-nowrap ${
                       isActive ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-200'
                     }`}
@@ -322,6 +373,7 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">거래 정보</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">회원</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">유형</th>
+                  <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">정산</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">금액</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">상태</th>
                 </tr>
@@ -329,13 +381,14 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
               <tbody className="divide-y divide-gray-50">
                 {filteredTransactions.map((transaction) => {
                   const member = mockMembers.find(m => m.code === transaction.memberCode);
+                  const settle = SETTLEMENTS.find(s => s.id === settlementOf(transaction));
                   return (
                     <tr 
                       key={transaction.id} 
                       className="hover:bg-gray-50/50 cursor-pointer transition-colors"
                       onClick={() => setSelectedTransaction(transaction)}
                     >
-                      <td className="pl-5 py-3.5" onClick={(e) => e.stopPropagation()}>
+                      <td className={`pl-4 py-3.5 border-l-4 ${settle?.id === 'pre' ? 'border-orange-400' : 'border-transparent'}`} onClick={(e) => e.stopPropagation()}>
                         {transferStatus(transaction) === 'transferring' && transaction.bigsTransferStatus !== 'REGISTERED' && (
                           <input
                             type="checkbox"
@@ -370,14 +423,16 @@ export function TransactionsPage({ todayOnly = false }: { todayOnly?: boolean })
                       </td>
                       <td className="px-5 py-3.5">
                         {transaction.type === 'payment' ? (
-                          <span className="inline-flex items-center gap-1">
-                            <span className="text-[12px] text-blue-600 bg-blue-50 px-2 py-0.5 rounded">결제</span>
-                            {transaction.preSettlement && (
-                              <span className="text-[12px] text-orange-600 bg-orange-50 px-2 py-0.5 rounded">선정산</span>
-                            )}
-                          </span>
+                          <span className="text-[12px] text-blue-600 bg-blue-50 px-2 py-0.5 rounded">결제</span>
                         ) : (
                           <span className="text-[12px] text-violet-600 bg-violet-50 px-2 py-0.5 rounded">환불</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {settle ? (
+                          <span className={`text-[12px] px-2 py-0.5 rounded whitespace-nowrap ${settle.badge}`}>{settle.label}</span>
+                        ) : (
+                          <span className="text-[12px] text-gray-300">-</span>
                         )}
                       </td>
                       <td className="px-5 py-3.5">
