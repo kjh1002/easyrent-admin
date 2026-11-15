@@ -4,10 +4,9 @@ export type PageType = 'dashboard' | 'members' | 'transactions' | 'today-transfe
 
 /**
  * 회원 상태.
- * - active: 정상 / suspended: 관리자 직권 정지(로그인 차단) / dormant: 미접속 자동 휴면 / withdrawn: 탈퇴
- * 정지(suspended)와 휴면(dormant)은 다른 개념. 관리자는 정지/활성/탈퇴만 설정 가능(휴면은 시스템 자동).
+ * - active: 정상 / suspended: 관리자 직권 정지(로그인 차단) / withdrawn: 탈퇴
  */
-export type MemberStatus = 'active' | 'suspended' | 'dormant' | 'withdrawn';
+export type MemberStatus = 'active' | 'suspended' | 'withdrawn';
 
 export interface Member {
   code: string;

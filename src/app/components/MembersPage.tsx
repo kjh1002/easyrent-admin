@@ -87,7 +87,6 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
     switch (status) {
       case 'active': return '활성';
       case 'suspended': return '정지';
-      case 'dormant': return '휴면';
       case 'withdrawn': return '탈퇴';
     }
   };
@@ -98,8 +97,6 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
         return <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded text-[12px]">활성</span>;
       case 'suspended':
         return <span className="px-2 py-0.5 bg-amber-50 text-amber-600 rounded text-[12px]">정지</span>;
-      case 'dormant':
-        return <span className="px-2 py-0.5 bg-slate-100 text-slate-500 rounded text-[12px]">휴면</span>;
       case 'withdrawn':
         return <span className="px-2 py-0.5 bg-gray-100 text-gray-500 rounded text-[12px]">탈퇴</span>;
     }
@@ -109,7 +106,6 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
     { id: 'all' as const, label: '전체' },
     { id: 'active' as const, label: '활성' },
     { id: 'suspended' as const, label: '정지' },
-    { id: 'dormant' as const, label: '휴면' },
     { id: 'withdrawn' as const, label: '탈퇴' },
   ];
 
