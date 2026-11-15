@@ -523,7 +523,7 @@ export function ContractReviewPage() {
   ];
 
   return (
-    <div className="p-6 lg:p-8 max-w-[1480px] mx-auto space-y-5">
+    <div className="p-6 lg:p-8 max-w-[1480px] mx-auto space-y-5 h-full flex flex-col">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
           <h1 className="text-[22px] text-gray-900 tracking-[-0.3px]">계약서 검수</h1>
@@ -567,7 +567,7 @@ export function ContractReviewPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200/80 flex flex-col">
+      <div className="bg-white rounded-xl border border-gray-200/80 flex flex-col flex-1 min-h-[360px]">
         {/* 필터 */}
         <div className="px-5 py-4 bg-gray-100 border-b border-gray-200 flex flex-col md:flex-row gap-3 justify-between">
           <div className="flex items-center gap-1">
@@ -647,7 +647,7 @@ export function ContractReviewPage() {
         </div>
 
         {/* 목록 */}
-        <div className="overflow-x-auto">
+        <div className="overflow-auto flex-1 min-h-0">
           {filteredContracts.length === 0 ? (
             <div className="py-16 text-center">
               <Search className="w-6 h-6 text-gray-300 mx-auto mb-3" />
@@ -656,7 +656,7 @@ export function ContractReviewPage() {
             </div>
           ) : (
             <table className="w-full min-w-[1100px]">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_#f3f4f6]">
                 <tr className="border-b border-gray-100">
                   <th className="pl-5 py-3 w-8">
                     <input

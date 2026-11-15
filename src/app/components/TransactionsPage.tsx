@@ -11,8 +11,8 @@ const TRANSFER_SHEET_MAX = 10;
 
 // 정산방식별 출금 지급계좌(빅스). 환불 건은 송금 대상이 아니라 null.
 const SETTLEMENTS = [
-  { id: 'normal', label: '일반정산', account: '[일] 노드_지급계좌', badge: 'text-gray-600 bg-gray-100', accent: 'text-gray-900' },
-  { id: 'pre', label: '선정산', account: '[선] 노드_지급계좌', badge: 'text-white bg-orange-500', accent: 'text-orange-600' },
+  { id: 'normal', label: '일반정산', badge: 'text-gray-600 bg-gray-100', accent: 'text-gray-900' },
+  { id: 'pre', label: '선정산', badge: 'text-white bg-orange-500', accent: 'text-orange-600' },
 ] as const;
 const settlementOf = (tx: Transaction) => (tx.type !== 'payment' ? null : tx.preSettlement ? 'pre' : 'normal');
 // 임대인 송금액 = 월세 + 관리비 (백엔드 TransferService 의 이체 금액과 같은 기준, 결제금액·수수료 아님)
@@ -200,7 +200,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
   ];
 
   return (
-    <div className="p-6 lg:p-8 max-w-[1480px] mx-auto space-y-5">
+    <div className="p-6 lg:p-8 max-w-[1480px] mx-auto space-y-5 h-full flex flex-col">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
           <h1 className="text-[22px] text-gray-900 tracking-[-0.3px]">{cancelOnly ? '취소 요청' : todayOnly ? '오늘 송금건' : '거래 내역'}</h1>
@@ -224,7 +224,6 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
             <div key={s.id} className={`bg-white rounded-xl border p-5 ${s.id === 'pre' ? 'border-orange-200' : 'border-gray-200/80'}`}>
               <div className="flex items-center gap-2 mb-1">
                 <span className={`text-[12px] px-2 py-0.5 rounded ${s.badge}`}>{s.label}</span>
-                <span className="text-[11px] text-gray-400">{s.account}</span>
               </div>
               <p className="text-[12px] text-gray-400 mt-2">송금 필요 {need.count}건</p>
               <p className={`text-[24px] tracking-tight ${s.accent}`}>{need.amount.toLocaleString()}<span className="text-[14px] text-gray-400 ml-0.5">원</span></p>
@@ -236,7 +235,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
         })}
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200/80 flex flex-col">
+      <div className="bg-white rounded-xl border border-gray-200/80 flex flex-col flex-1 min-h-[360px]">
         {/* 필터 */}
         <div className="px-5 py-4 bg-gray-100 border-b border-gray-200 space-y-3">
           {/* 검색 + 엑셀 */}
@@ -364,7 +363,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
         </div>
 
         {/* 거래 목록 */}
-        <div className="overflow-x-auto">
+        <div className="overflow-auto flex-1 min-h-0">
           {filteredTransactions.length === 0 ? (
             <div className="py-16 text-center">
               <Search className="w-6 h-6 text-gray-300 mx-auto mb-3" />
@@ -373,7 +372,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
             </div>
           ) : (
             <table className="w-full">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_#f3f4f6]">
                 <tr className="border-b border-gray-100">
                   <th className="pl-5 py-3 w-8"><span className="sr-only">송금 대상 선택</span></th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">거래 정보</th>
