@@ -5,7 +5,7 @@ export const AUTH_EXPIRED_EVENT = 'admin:auth-expired';
 
 /**
  * 액세스 토큰은 httpOnly 쿠키(access_token)에 있어 JS 가 읽을 수 없다.
- * 여기서는 서버 401/403 응답 기반으로만 세션 만료를 감지하고,
+ * 여기서는 서버 401 응답 기반으로만 세션 만료를 감지하고,
  * UI 힌트 플래그(adminLoggedIn/adminName)만 정리 후 이벤트를 발사한다.
  */
 function notifyAuthExpired(): void {
@@ -61,7 +61,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     },
     ...options,
   });
-  if (res.status === 401 || res.status === 403) {
+  // 403 은 로그인은 유효하지만 권한이 없는 경우(단지 중간관리자) — 로그아웃시키지 않고 오류로만 알린다.
+  if (res.status === 401) {
     notifyAuthExpired();
     throw buildApiError(res.status, await res.text().catch(() => ''));
   }

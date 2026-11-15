@@ -37,8 +37,13 @@ export function useAdminDataVersion(): number {
   );
 }
 
+let adminRole = '';
+/** 단지 중간관리자(조회 전용) 여부 — 메뉴·버튼 표시용. 실제 차단은 서버가 한다. */
+export const isViewer = (): boolean => adminRole === 'VIEWER';
+
 export async function loadAdminData(): Promise<void> {
   const data = await fetchAdminBootstrap();
+  adminRole = data.role ?? '';
   mockMembers = data.members;
   mockTransactions = data.transactions;
   mockContracts = data.contracts;

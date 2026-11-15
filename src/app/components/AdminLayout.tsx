@@ -7,7 +7,7 @@ import { TransactionsPage } from './TransactionsPage';
 import { ContractReviewPage } from './ContractReviewPage';
 import { MemberDetailPage } from './MemberDetailPage';
 import type { PageType } from '../types';
-import { loadAdminData, useAdminDataVersion } from '../data/mockData';
+import { loadAdminData, useAdminDataVersion, isViewer } from '../data/mockData';
 
 const REFRESH_INTERVAL_MS = 60_000;
 
@@ -53,6 +53,8 @@ export function AdminLayout({ adminName, onLogout }: AdminLayoutProps) {
   }, []);
 
   const navigate = useCallback((page: PageType, memberCode: string | null = null) => {
+    // 단지 중간관리자는 계약서 검수·송금·취소 화면에 들어갈 수 없다(대시보드 카드·알림 링크 포함).
+    if (isViewer() && ['contracts', 'today-transfers', 'cancel-requests'].includes(page)) return;
     refreshAdminData();
     const cur = window.history.state as { page?: PageType; memberCode?: string | null } | null;
     // 같은 화면 재클릭(사이드바 현재 메뉴 등)은 히스토리 중복 방지.

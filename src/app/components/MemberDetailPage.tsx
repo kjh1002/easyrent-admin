@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeft, CreditCard, FileText, AlertCircle, CheckCircle, X, XCircle, Eye, ShieldAlert } from 'lucide-react';
-import { mockMembers, mockTransactions, mockContracts } from '../data/mockData';
+import { mockMembers, mockTransactions, mockContracts, isViewer } from '../data/mockData';
 import { updateMemberStatus, revealMember } from '../api/adminApi';
 import type { Member } from '../types';
 import { TransactionDetailModal } from './TransactionDetailModal';
@@ -235,7 +235,7 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
           
           <div className="flex gap-2 w-full md:w-auto">
             {(member.status === 'active' || member.status === 'dormant') && (
-              <button
+              <button hidden={isViewer()}
                 onClick={() => setShowSuspendConfirm(true)}
                 className="flex-1 md:flex-none px-4 py-2 bg-white border border-amber-200 text-amber-600 rounded-lg hover:bg-amber-50 transition-colors text-[13px]"
               >
@@ -243,7 +243,7 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
               </button>
             )}
             {member.status !== 'withdrawn' && (
-              <button
+              <button hidden={isViewer()}
                 onClick={() => setShowDeleteConfirm(true)}
                 className="flex-1 md:flex-none px-4 py-2 bg-white border border-red-200 text-red-600 rounded-lg hover:bg-red-50 transition-colors text-[13px]"
               >
@@ -285,7 +285,7 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
               <ShieldAlert className="w-3 h-3" />
               {revealed ? '전체 정보 열람 기록됨' : '전체 정보는 열람 시 감사 로그가 기록됩니다'}
             </p>
-            {!revealed && (
+            {!revealed && !isViewer() && (
               <button
                 type="button"
                 onClick={handleRevealMember}

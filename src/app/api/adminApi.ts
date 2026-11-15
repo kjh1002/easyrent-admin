@@ -122,6 +122,8 @@ export async function adminChangePassword(
 }
 
 export interface AdminBootstrapResponse {
+  /** 로그인한 관리자 역할: SUPER_ADMIN | OPERATOR | VIEWER(단지 중간관리자) */
+  role?: string;
   members: Member[];
   transactions: Transaction[];
   contracts: Contract[];

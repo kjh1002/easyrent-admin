@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Search, Download, UserCheck, Ban, UserX, ChevronDown, MessageSquare } from 'lucide-react';
-import { mockMembers, syncMembers, useAdminDataVersion } from '../data/mockData';
+import { mockMembers, syncMembers, useAdminDataVersion, isViewer } from '../data/mockData';
 import { updateMemberStatus, exportMembers, type MemberStatusValue } from '../api/adminApi';
 import type { Member, MemberStatus } from '../types';
 import * as XLSX from 'xlsx';
@@ -162,14 +162,14 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                 className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 transition-colors text-[13px]"
               />
             </div>
-            <button
+            <button hidden={isViewer()}
               onClick={() => setShowSmsModal(true)}
               className="flex items-center gap-1.5 px-3 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors text-[13px] whitespace-nowrap"
             >
               <MessageSquare className="w-3.5 h-3.5" />
               광고 문자{checkedCodes.length > 0 ? ` (${checkedCodes.length})` : ''}
             </button>
-            <button
+            <button hidden={isViewer()}
               onClick={handleExportAll}
               className="flex items-center gap-1.5 px-3 py-2 bg-[#217346] text-white rounded-lg hover:bg-[#1a5c38] transition-colors text-[13px] whitespace-nowrap"
             >
@@ -273,7 +273,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                         )}
                       </td>
                       <td className="px-5 py-3.5 text-center">
-                        <button
+                        <button hidden={isViewer()}
                           onClick={(e) => {
                             e.stopPropagation();
                             setExpandedMember(

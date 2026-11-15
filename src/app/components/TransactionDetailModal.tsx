@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, AlertCircle, ChevronRight, Upload, FileText, CheckCircle2, Loader2 } from 'lucide-react';
 import { transferStatus, type Transaction } from '../types';
-import { mockMembers } from '../data/mockData';
+import { mockMembers, isViewer } from '../data/mockData';
 import { failTransfer,
   cancelTransaction,
   completeTransfer,
@@ -293,7 +293,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                     임대인 송금은 막혀 있습니다. 먼저 취소를 재시도하고, 안 되면 아래 문구로 다날에 메일을 보내세요.
                   </p>
                   <pre className="whitespace-pre-wrap rounded bg-white border border-red-100 p-3 text-[12px] text-gray-700 font-mono">{danalMailText}</pre>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2" hidden={isViewer()}>
                     <button onClick={() => finishCancel(false)} className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 text-[13px]">취소 재시도</button>
                     <button onClick={() => navigator.clipboard.writeText(danalMailText).then(() => alert('복사되었습니다.'))} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-[13px]">다날 요청 문구 복사</button>
                     <button onClick={() => finishCancel(true)} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-[13px]">다날 취소 확인 후 완료 처리</button>
@@ -411,7 +411,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                 </div>
 
                 {/* 송금 증빙 (빅스페이먼츠 이체확인증) */}
-                {(canComplete || transferDone) && (
+                {!isViewer() && (canComplete || transferDone) && (
                   <div className="bg-white rounded-lg p-5 border border-gray-200">
                     <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
                       <h3 className="text-[14px] text-gray-900">송금 증빙 (빅스페이먼츠)</h3>
@@ -506,7 +506,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
         </div>
 
         {/* 하단 */}
-        {transaction.status === 'pending' && (
+        {!isViewer() && transaction.status === 'pending' && (
           <div className="border-t border-gray-200 px-6 py-4 flex justify-end gap-2 flex-shrink-0">
             <button
               onClick={onClose}

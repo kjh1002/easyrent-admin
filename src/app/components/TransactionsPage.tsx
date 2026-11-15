@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Download, CreditCard, FileSpreadsheet, Send } from 'lucide-react';
-import { loadAdminData, mockMembers, mockTransactions } from '../data/mockData';
+import { loadAdminData, mockMembers, mockTransactions, isViewer } from '../data/mockData';
 import { transferStatus, isTodayTransfer, isCancelRequested, type Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
@@ -250,14 +250,14 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
                 className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 transition-colors text-[13px]"
               />
             </div>
-            <button
+            <button hidden={isViewer()}
               onClick={handleExport}
               className="flex items-center gap-1.5 px-3 py-2 bg-[#217346] text-white rounded-lg hover:bg-[#1a5c38] transition-colors text-[13px] whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               엑셀
             </button>
-            <button
+            <button hidden={isViewer()}
               onClick={handleTransferSheet}
               disabled={sheetIds.length === 0 || sheetBusy}
               className="flex items-center gap-1.5 px-3 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
@@ -265,7 +265,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
               <FileSpreadsheet className="w-3.5 h-3.5" />
               복수이체 양식 ({sheetIds.length}/{TRANSFER_SHEET_MAX})
             </button>
-            <button
+            <button hidden={isViewer()}
               onClick={() => setShowBigsRegister(true)}
               disabled={sheetIds.length === 0 || sheetBusy}
               className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
@@ -394,7 +394,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
                       onClick={() => setSelectedTransaction(transaction)}
                     >
                       <td className={`pl-4 py-3.5 border-l-4 ${settle?.id === 'pre' ? 'border-orange-400' : 'border-transparent'}`} onClick={(e) => e.stopPropagation()}>
-                        {transferStatus(transaction) === 'transferring' && transaction.bigsTransferStatus !== 'REGISTERED' && (
+                        {!isViewer() && transferStatus(transaction) === 'transferring' && transaction.bigsTransferStatus !== 'REGISTERED' && (
                           <input
                             type="checkbox"
                             aria-label="송금 대상으로 선택"
@@ -451,7 +451,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
                           {transferStatus(transaction) === 'transferring' && transaction.bigsTransferStatus === 'REGISTERED' && (
                             <>
                               <span className="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-[12px]">빅스 등록됨</span>
-                              <button
+                              <button hidden={isViewer()}
                                 type="button"
                                 onClick={() => handleRelease(transaction)}
                                 className="text-[12px] text-gray-500 underline hover:text-gray-900"
