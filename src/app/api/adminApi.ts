@@ -463,3 +463,25 @@ export interface OpsStatus {
 export function fetchOpsStatus(): Promise<OpsStatus> {
   return api.get<OpsStatus>('/admin/ops/status');
 }
+
+// ── 관리자 계정 관리 (SUPER_ADMIN) ──────────────────────────────────────────
+export type AdminRole = 'SUPER_ADMIN' | 'OPERATOR' | 'VIEWER';
+
+export interface AdminAccount {
+  id: number;
+  username: string;
+  name: string;
+  role: AdminRole;
+  totpEnabled: boolean;
+  enabled: boolean;
+  lastLoginAt: string | null;
+}
+
+export const fetchAdminAccounts = () => api.get<AdminAccount[]>('/admin/accounts');
+export const fetchMyAdminId = () => api.get<{ id: number }>('/admin/auth/me').then((m) => m.id);
+export const createAdminAccount = (body: { username: string; password: string; name: string; role: AdminRole }) =>
+  api.post<AdminAccount>('/admin/accounts', body);
+export const updateAdminRole = (id: number, role: AdminRole) => api.patch(`/admin/accounts/${id}/role`, { role });
+export const setAdminEnabled = (id: number, enabled: boolean) => api.patch(`/admin/accounts/${id}/enabled`, { enabled });
+export const resetAdminPassword = (id: number, newPassword: string) =>
+  api.post(`/admin/accounts/${id}/reset-password`, { newPassword });

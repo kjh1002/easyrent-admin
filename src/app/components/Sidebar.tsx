@@ -1,6 +1,6 @@
 import React from 'react';
-import { LayoutDashboard, Users, Receipt, FileCheck, Send, Undo2, PanelLeftClose, PanelLeft } from 'lucide-react';
-import { mockTransactions, isViewer } from '../data/mockData';
+import { LayoutDashboard, Users, Receipt, FileCheck, Send, Undo2, ShieldCheck, PanelLeftClose, PanelLeft } from 'lucide-react';
+import { mockTransactions, isViewer, isSuperAdmin } from '../data/mockData';
 import { isTodayTransfer, isCancelRequested } from '../types';
 import type { PageType } from './AdminLayout';
 import svgPaths from '../imports/svg-1gdbnbe3zj';
@@ -25,6 +25,7 @@ export function Sidebar({ currentPage, onPageChange, isCollapsed, onToggleCollap
     { id: 'today-transfers', icon: Send, label: '오늘 송금건', count: todayCount },
     { id: 'cancel-requests', icon: Undo2, label: '취소 요청', count: mockTransactions.filter(isCancelRequested).length },
   ];
+  if (isSuperAdmin()) allItems.push({ id: 'admin-accounts', icon: ShieldCheck, label: '관리자 계정' });
   const menuItems = isViewer() ? allItems.filter((item) => VIEWER_PAGES.includes(item.id)) : allItems;
 
   return (
