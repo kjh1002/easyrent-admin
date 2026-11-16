@@ -235,7 +235,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
         })}
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200/80 flex flex-col flex-1 min-h-[360px]">
+      <div className="bg-white rounded-xl border border-gray-200/80 flex flex-col flex-1 min-h-[calc(100vh-88px)]">
         {/* 필터 */}
         <div className="px-5 py-4 bg-gray-100 border-b border-gray-200 space-y-3">
           {/* 검색 + 엑셀 */}
