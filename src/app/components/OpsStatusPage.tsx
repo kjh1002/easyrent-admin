@@ -13,9 +13,9 @@ const C = {
 const S = 46;
 type Plane = { ox: number; oy: number; w: number; d: number; color: string; title: string; sub: string };
 const PLANES: Record<string, Plane> = {
-  pub: { ox: 330, oy: 80, w: 8, d: 5, color: C.edge, title: '공개 구역', sub: '인터넷에서 들어오는 길' },
-  prv: { ox: 330, oy: 500, w: 8, d: 5, color: C.app, title: '사설망', sub: '외부에서 직접 접근 불가' },
-  ext: { ox: 830, oy: 300, w: 3, d: 4, color: C.ext, title: '외부 연동', sub: '' },
+  pub: { ox: 400, oy: 60, w: 8, d: 5, color: C.edge, title: '공개 구역', sub: '인터넷에서 들어오는 길' },
+  prv: { ox: 400, oy: 500, w: 8, d: 5, color: C.app, title: '사설망', sub: '외부에서 직접 접근 불가' },
+  ext: { ox: 900, oy: 250, w: 4, d: 5, color: C.ext, title: '외부 연동', sub: '' },
 };
 const iso = (p: Plane, x: number, y: number, z = 0): [number, number] => [
   p.ox + (x - y) * 0.866 * S,
@@ -34,10 +34,10 @@ const NODES: NodeDef[] = [
   { id: 'be2', p: 'prv', x: 2, y: 3.3, color: C.app, label: '서버 2' },
   { id: 'db', p: 'prv', x: 5.6, y: 1.4, color: C.data, label: '데이터베이스' },
   { id: 'redis', p: 'prv', x: 5.6, y: 3.6, color: C.data, label: '캐시' },
-  { id: 'danal', p: 'ext', x: 0.4, y: 0.5, color: C.ext, label: '다날' },
-  { id: 'bigs', p: 'ext', x: 0.4, y: 2.6, color: C.ext, label: '빅스' },
-  { id: 'oci', p: 'ext', x: 1.9, y: 0.5, color: C.ext, label: '저장소' },
-  { id: 'sms', p: 'ext', x: 1.9, y: 2.6, color: C.ext, label: '문자' },
+  { id: 'danal', p: 'ext', x: 0.5, y: 0.5, color: C.ext, label: '다날' },
+  { id: 'bigs', p: 'ext', x: 0.5, y: 3, color: C.ext, label: '빅스' },
+  { id: 'oci', p: 'ext', x: 2.6, y: 0.5, color: C.ext, label: '저장소' },
+  { id: 'sms', p: 'ext', x: 2.6, y: 3, color: C.ext, label: '문자' },
 ];
 const LINKS: [string, string, string, boolean?][] = [
   ['user', 'cf', C.edge], ['cf', 'lb', C.edge], ['lb', 'be1', C.edge], ['lb', 'be2', C.edge],
@@ -133,7 +133,7 @@ export function OpsStatusPage() {
 
       <div className="grid gap-4 items-start grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="rounded-[10px] overflow-x-auto" style={{ background: `radial-gradient(120% 90% at 40% 20%, #101a33 0%, ${C.bg} 70%)`, border: `1px solid ${C.line}` }}>
-          <svg viewBox="0 0 980 850" className="block w-full min-w-[680px] h-auto" role="img" aria-label="이지렌트 서버 구성도">
+          <svg viewBox="0 0 1100 860" className="block w-full min-w-[680px] h-auto" role="img" aria-label="이지렌트 서버 구성도">
             <defs>
               <filter id="ops-glow" x="-50%" y="-50%" width="200%" height="200%">
                 <feGaussianBlur stdDeviation="5" result="b" />
@@ -152,14 +152,14 @@ export function OpsStatusPage() {
                   {Array.from({ length: p.d - 1 }, (_, j) => j + 1).map((j) => (
                     <line key={`y${j}`} x1={iso(p, 0, j)[0]} y1={iso(p, 0, j)[1]} x2={iso(p, p.w, j)[0]} y2={iso(p, p.w, j)[1]} stroke={p.color} strokeOpacity={0.12} />
                   ))}
-                  <text x={t[0] - 6} y={t[1] - 26} fill={p.color} fontSize={15} fontWeight={600}>{p.title}</text>
-                  {p.sub && <text x={t[0] - 6} y={t[1] - 9} fill={C.muted} fontSize={11}>{p.sub}</text>}
+                  <text x={t[0] - 12} y={t[1] - 8} textAnchor="end" fill={p.color} fontSize={15} fontWeight={600}>{p.title}</text>
+                  {p.sub && <text x={t[0] - 12} y={t[1] + 9} textAnchor="end" fill={C.muted} fontSize={11}>{p.sub}</text>}
                 </g>
               );
             })}
 
-            <rect x={110} y={392} width={580} height={44} fill={C.bad} fillOpacity={0.08} stroke={C.bad} strokeOpacity={0.5} strokeDasharray="6 5" />
-            <text x={122} y={419} fill={C.bad} fontSize={12}>사설망 경계 · 허용된 통로만 통과</text>
+            <rect x={180} y={420} width={580} height={40} fill={C.bad} fillOpacity={0.08} stroke={C.bad} strokeOpacity={0.5} strokeDasharray="6 5" />
+            <text x={192} y={445} fill={C.bad} fontSize={12}>사설망 경계 · 허용된 통로만 통과</text>
 
             {LINKS.map(([a, b, color, dashed], i) => {
               const A = top(a), B = top(b);
@@ -184,16 +184,15 @@ export function OpsStatusPage() {
                 const p = PLANES[n.p], st = states[n.id], k = 0.9;
                 const color = st.up === false ? C.bad : n.color;
                 const P = (dx: number, dy: number, dz: number) => iso(p, n.x + dx, n.y + dy, dz);
-                const L = P(k, k, 0), lx = L[0] + 34, ly = L[1] - 14;
+                const L = P(k, k, 0), lx = L[0], ly = L[1] + 15;
                 return (
                   <g key={n.id}>
                     <polygon points={pts([P(0, 0, 0), P(k, 0, 0), P(k, k, 0), P(0, k, 0)])} fill={color} fillOpacity={0.25} filter="url(#ops-glow)" />
                     <polygon points={pts([P(0, k, 0), P(k, k, 0), P(k, k, k), P(0, k, k)])} fill={color} fillOpacity={0.5} stroke={color} />
                     <polygon points={pts([P(k, 0, 0), P(k, k, 0), P(k, k, k), P(k, 0, k)])} fill={color} fillOpacity={0.3} stroke={color} />
                     <polygon points={pts([P(0, 0, k), P(k, 0, k), P(k, k, k), P(0, k, k)])} fill={color} fillOpacity={0.8} stroke={color} />
-                    <text x={lx} y={ly} fill={C.fg} fontSize={13} fontWeight={500}>{n.label}</text>
-                    {st.up !== undefined && <circle cx={lx + 4} cy={ly + 12} r={3.5} fill={st.up ? C.ok : C.bad} filter="url(#ops-glow)" />}
-                    <text x={lx + (st.up !== undefined ? 12 : 0)} y={ly + 16} fill={st.up === undefined ? C.muted : st.up ? C.ok : C.bad} fontSize={11} fontFamily="ui-monospace, Menlo, monospace">{st.sub}</text>
+                    <text x={lx} y={ly} textAnchor="middle" fill={C.fg} fontSize={13} fontWeight={500} stroke={C.bg} strokeWidth={3} paintOrder="stroke">{n.label}</text>
+                    <text x={lx} y={ly + 15} textAnchor="middle" stroke={C.bg} strokeWidth={3} paintOrder="stroke" fill={st.up === undefined ? C.muted : st.up ? C.ok : C.bad} fontSize={11} fontFamily="ui-monospace, Menlo, monospace">{st.sub}</text>
                   </g>
                 );
               })}
