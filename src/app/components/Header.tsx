@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, LogOut, ChevronDown, FileText, CreditCard, UserPlus, AlertCircle, CheckCircle, Clock, KeyRound } from 'lucide-react';
+import { Bell, LogOut, ChevronDown, FileText, CreditCard, UserPlus, AlertCircle, CheckCircle, Clock, KeyRound, Activity } from 'lucide-react';
 import type { PageType } from '../types';
 import { fetchAdminNotifications, type AdminNotification } from '../api/adminApi';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { SessionTimer } from './SessionTimer';
+import { isViewer } from '../data/mockData';
 
 type Notification = AdminNotification;
 
@@ -131,6 +132,22 @@ export function Header({ adminName, onLogout, currentPage, onNavigate }: HeaderP
       </div>
 
       <div className="flex items-center gap-4">
+        {/* 서버 현황 — 최고·운영 관리자만 */}
+        {!isViewer() && (
+          <button
+            type="button"
+            onClick={() => onNavigate('ops-status')}
+            aria-current={currentPage === 'ops-status' ? 'page' : undefined}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[13px] transition-colors ${
+              currentPage === 'ops-status'
+                ? 'bg-gray-900 text-white border-gray-900'
+                : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+            }`}
+          >
+            <Activity className="w-4 h-4" />
+            서버 현황
+          </button>
+        )}
         <SessionTimer onExpire={onLogout} />
 
         {/* 알림 */}
