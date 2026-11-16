@@ -22,6 +22,7 @@ const pageLabels: Record<PageType, string> = {
   'cancel-requests': '취소 요청',
   contracts: '계약서 검수',
   'member-detail': '회원 상세',
+  'ops-status': '서버 현황',
 };
 
 // 알림 읽음 상태는 백엔드에 저장소가 없어 클라이언트(localStorage)에 보관.

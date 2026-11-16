@@ -1,6 +1,6 @@
 export type ContractStatus = 'pending' | 'approved' | 'rejected';
 
-export type PageType = 'dashboard' | 'members' | 'transactions' | 'today-transfers' | 'cancel-requests' | 'contracts' | 'member-detail';
+export type PageType = 'dashboard' | 'members' | 'transactions' | 'today-transfers' | 'cancel-requests' | 'contracts' | 'member-detail' | 'ops-status';
 
 /**
  * 회원 상태.

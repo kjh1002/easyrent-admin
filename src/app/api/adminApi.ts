@@ -447,3 +447,19 @@ export function releaseBigsTransfer(transactionId: string): Promise<{ released: 
     `/admin/payments/${paymentNumericId(transactionId)}/transfer/release`,
   );
 }
+
+/** 서버 현황판 — 모니터링 서버가 15초마다 보내는 요약. 수집이 끊기면 { stale: true } 만 온다. */
+export interface OpsStatus {
+  stale?: boolean;
+  ts?: number;
+  targets?: { job: string; instance: string; up: boolean }[];
+  app?: Record<string, { rps?: number; err5m?: number; latencyMs?: number; heap?: number; uptimeSec?: number; dbConn?: number }>;
+  host?: Record<string, { cpu?: number; mem?: number; disk?: number }>;
+  mysql?: { connections?: number | null };
+  redis?: { clients?: number | null };
+  watch?: { ok: boolean; detail?: string; subscribers?: number; alarms?: { name: string; enabled: boolean; state: string }[] };
+}
+
+export function fetchOpsStatus(): Promise<OpsStatus> {
+  return api.get<OpsStatus>('/admin/ops/status');
+}
