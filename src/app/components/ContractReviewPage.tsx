@@ -641,7 +641,7 @@ export function ContractReviewPage() {
               className="flex items-center gap-1.5 px-3 py-2 bg-[#217346] text-white rounded-lg hover:bg-[#1a5c38] transition-colors text-[13px] whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
-              엑셀
+              계약서 검수 내역 엑셀
             </button>
           </div>
         </div>

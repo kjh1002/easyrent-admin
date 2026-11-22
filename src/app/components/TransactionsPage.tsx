@@ -259,7 +259,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
               className="flex items-center gap-1.5 px-3 py-2 bg-[#217346] text-white rounded-lg hover:bg-[#1a5c38] transition-colors text-[13px] whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
-              엑셀
+              {cancelOnly ? '취소 요청' : todayOnly ? '오늘 송금건' : '거래 내역'} 엑셀
             </button>
             <button hidden={!isSuperAdmin()}
               onClick={handleTransferSheet}
