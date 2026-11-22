@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Send, Check, AlertCircle, Loader2 } from 'lucide-react';
 import type { Transaction } from '../types';
 import { fetchTransferOperators, registerBigsTransfer } from '../api/adminApi';
+import { isSuperAdmin } from '../data/mockData';
 
 const OPERATOR_STORAGE_KEY = 'bigsTransferOperator';
 
@@ -39,6 +40,7 @@ export function BigsTransferRegisterModal({ transactions, memberNames, onClose }
       .then((res) => {
         if (!alive) return;
         setEnabled(res.enabled);
+        if (!isSuperAdmin()) return;
         setOperators(res.operators);
         const stored = readStoredOperator();
         const adminName = localStorage.getItem('adminName') ?? '';
@@ -131,7 +133,7 @@ export function BigsTransferRegisterModal({ transactions, memberNames, onClose }
       >
         <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3">
-            <h2 id="bigs-transfer-title" className="text-[17px] text-gray-900">빅스 이체 등록</h2>
+            <h2 id="bigs-transfer-title" className="text-[17px] text-gray-900">이체 등록</h2>
             <span className="text-[12px] text-gray-400">{transactions.length}건</span>
           </div>
           <button
@@ -150,7 +152,7 @@ export function BigsTransferRegisterModal({ transactions, memberNames, onClose }
           )}
           {enabled === false && (
             <div className="bg-amber-50 border border-amber-100 rounded-lg px-4 py-3 text-[13px] text-amber-700">
-              빅스페이먼츠 연동이 설정되지 않아 등록할 수 없습니다.
+              이체 연동이 설정되지 않아 등록할 수 없습니다.
             </div>
           )}
 
@@ -177,7 +179,7 @@ export function BigsTransferRegisterModal({ transactions, memberNames, onClose }
                   );
                 })}
               </div>
-              <p className="text-[12px] text-gray-400 mt-2">선택한 사람의 빅스 계정으로 이체 요청이 등록됩니다.</p>
+              <p className="text-[12px] text-gray-400 mt-2">선택한 사람의 이체 서비스 계정으로 요청이 등록됩니다.</p>
             </div>
           )}
 
@@ -202,7 +204,7 @@ export function BigsTransferRegisterModal({ transactions, memberNames, onClose }
           </div>
 
           <p className="text-[12px] text-gray-500 leading-relaxed">
-            실제 송금은 빅스 관리 화면의 계좌 &gt; API 이체에서 실행해야 됩니다.
+            등록하면 노드코퍼레이션 담당자가 확인 후 송금을 실행합니다. 송금이 끝나면 자동으로 &lsquo;송금 완료&rsquo;로 바뀝니다.
           </p>
         </div>
 

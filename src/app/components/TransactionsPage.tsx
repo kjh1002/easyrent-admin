@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Download, CreditCard, FileSpreadsheet, Send } from 'lucide-react';
-import { loadAdminData, mockMembers, mockTransactions, isViewer } from '../data/mockData';
+import { loadAdminData, mockMembers, mockTransactions, isViewer, isSuperAdmin } from '../data/mockData';
 import { transferStatus, isTodayTransfer, isCancelRequested, type Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
@@ -31,6 +31,10 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
   const [sheetIds, setSheetIds] = useState<string[]>([]);
   const [sheetBusy, setSheetBusy] = useState(false);
   const [showBigsRegister, setShowBigsRegister] = useState(false);
+  const [registerAll, setRegisterAll] = useState(false);
+  const registrable = baseTransactions.filter(
+    (tx) => transferStatus(tx) === 'transferring' && tx.bigsTransferStatus !== 'REGISTERED',
+  );
 
   const handleRelease = async (tx: Transaction) => {
     if (!confirm('빅스 관리 화면(계좌 > API 이체)에서 이 건을 이미 삭제한 경우에만 해제하세요.\n빅스에 건이 남아 있는 채로 해제하고 다시 등록하면 임대인에게 이중 송금될 수 있습니다.\n해제할까요?')) return;
@@ -46,7 +50,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
     if (sheetIds.includes(id)) {
       setSheetIds(sheetIds.filter(x => x !== id));
     } else if (sheetIds.length >= TRANSFER_SHEET_MAX) {
-      alert(`복수이체 양식은 한 번에 최대 ${TRANSFER_SHEET_MAX}건까지 선택할 수 있습니다.`);
+      alert(`한 번에 최대 ${TRANSFER_SHEET_MAX}건까지 선택할 수 있습니다.`);
     } else {
       setSheetIds([...sheetIds, id]);
     }
@@ -257,7 +261,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
               <Download className="w-3.5 h-3.5" />
               엑셀
             </button>
-            <button hidden={isViewer()}
+            <button hidden={!isSuperAdmin()}
               onClick={handleTransferSheet}
               disabled={sheetIds.length === 0 || sheetBusy}
               className="flex items-center gap-1.5 px-3 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
@@ -271,8 +275,18 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
               className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Send className="w-3.5 h-3.5" />
-              빅스 이체 등록 ({sheetIds.length})
+              이체 등록하기 ({sheetIds.length})
             </button>
+            {todayOnly && (
+              <button hidden={isViewer()}
+                onClick={() => setRegisterAll(true)}
+                disabled={registrable.length === 0 || sheetBusy}
+                className="flex items-center gap-1.5 px-3 py-2 bg-white text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Send className="w-3.5 h-3.5" />
+                전체 이체 등록 ({registrable.length})
+              </button>
+            )}
           </div>
 
           {/* 상태 필터 */}
@@ -450,8 +464,8 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
                           {getStatusBadge(transferStatus(transaction))}
                           {transferStatus(transaction) === 'transferring' && transaction.bigsTransferStatus === 'REGISTERED' && (
                             <>
-                              <span className="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-[12px]">빅스 등록됨</span>
-                              <button hidden={isViewer()}
+                              <span className="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-[12px]">이체 대기</span>
+                              <button hidden={!isSuperAdmin()}
                                 type="button"
                                 onClick={() => handleRelease(transaction)}
                                 className="text-[12px] text-gray-500 underline hover:text-gray-900"
@@ -465,7 +479,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
                               className="px-2 py-0.5 bg-rose-50 text-rose-600 rounded text-[12px]"
                               title={transaction.bigsTransferFailReason ?? undefined}
                             >
-                              빅스 이체 실패{transaction.bigsTransferFailReason ? ` · ${transaction.bigsTransferFailReason}` : ''}
+                              이체 실패{transaction.bigsTransferFailReason ? ` · ${transaction.bigsTransferFailReason}` : ''}
                             </span>
                           )}
                         </div>
@@ -479,13 +493,14 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
         </div>
       </div>
 
-      {showBigsRegister && (
+      {(showBigsRegister || registerAll) && (
         <BigsTransferRegisterModal
-          transactions={baseTransactions.filter((tx) => sheetIds.includes(tx.id))}
+          transactions={registerAll ? registrable : baseTransactions.filter((tx) => sheetIds.includes(tx.id))}
           memberNames={Object.fromEntries(mockMembers.map((m) => [m.code, m.name]))}
           onClose={(registeredIds) => {
             setSheetIds(sheetIds.filter((id) => !registeredIds.includes(id)));
             setShowBigsRegister(false);
+            setRegisterAll(false);
             if (registeredIds.length > 0) void loadAdminData();
           }}
         />

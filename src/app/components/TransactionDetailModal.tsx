@@ -106,7 +106,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
 
   const handleAttachReceipt = async () => {
     if (!receiptFile && !bigsCode.trim()) {
-      alert('이체확인증 파일 또는 결제코드를 입력해주세요.');
+      alert('이체확인증 파일 또는 이체 거래번호를 입력해주세요.');
       return;
     }
     setReceiptBusy(true);
@@ -157,7 +157,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
         value={bigsCode}
         disabled={receiptBusy}
         onChange={(e) => setBigsCode(e.target.value)}
-        placeholder="빅스페이먼츠 결제코드 (선택)"
+        placeholder="이체 거래번호 (선택)"
         className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-[13px] text-gray-900 focus:outline-none focus:border-blue-400"
       />
     </div>
@@ -414,7 +414,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                 {!isViewer() && (canComplete || transferDone) && (
                   <div className="bg-white rounded-lg p-5 border border-gray-200">
                     <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
-                      <h3 className="text-[14px] text-gray-900">송금 증빙 (빅스페이먼츠)</h3>
+                      <h3 className="text-[14px] text-gray-900">송금 증빙</h3>
                       {transferDone && (
                         <span className="flex items-center gap-1 text-[12px] text-blue-600">
                           <CheckCircle2 className="w-4 h-4" /> 송금 완료
@@ -426,7 +426,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                       // 증빙 있음: 결제코드 + 이체확인증 보기 + 교체
                       <div className="space-y-3">
                         <div className="space-y-2.5 text-[13px]">
-                          <div className="flex justify-between"><span className="text-gray-500">결제코드</span><span className="text-gray-900 font-mono">{savedCode || '-'}</span></div>
+                          <div className="flex justify-between"><span className="text-gray-500">이체 거래번호</span><span className="text-gray-900 font-mono">{savedCode || '-'}</span></div>
                           {uploadedAt && (
                             <div className="flex justify-between"><span className="text-gray-500">첨부일시</span><span className="text-gray-900">{uploadedAt}</span></div>
                           )}
@@ -464,7 +464,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                         {!failedAt && (
                           <>
                             <p className="text-[12px] text-gray-400">
-                              이체확인증/결제코드는 선택입니다. 없이도 송금완료 처리할 수 있고 나중에 첨부할 수 있습니다.
+                              이체확인증/이체 거래번호는 선택입니다. 없이도 송금완료 처리할 수 있고 나중에 첨부할 수 있습니다.
                             </p>
                             {receiptInputs}
                             <button
