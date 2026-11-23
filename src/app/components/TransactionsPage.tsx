@@ -31,10 +31,6 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
   const [sheetIds, setSheetIds] = useState<string[]>([]);
   const [sheetBusy, setSheetBusy] = useState(false);
   const [showBigsRegister, setShowBigsRegister] = useState(false);
-  const [registerAll, setRegisterAll] = useState(false);
-  const registrable = baseTransactions.filter(
-    (tx) => transferStatus(tx) === 'transferring' && tx.bigsTransferStatus !== 'REGISTERED',
-  );
 
   const handleRelease = async (tx: Transaction) => {
     if (!confirm('빅스 관리 화면(계좌 > API 이체)에서 이 건을 이미 삭제한 경우에만 해제하세요.\n빅스에 건이 남아 있는 채로 해제하고 다시 등록하면 임대인에게 이중 송금될 수 있습니다.\n해제할까요?')) return;
@@ -49,8 +45,6 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
   const toggleSheetId = (id: string) => {
     if (sheetIds.includes(id)) {
       setSheetIds(sheetIds.filter(x => x !== id));
-    } else if (sheetIds.length >= TRANSFER_SHEET_MAX) {
-      alert(`한 번에 최대 ${TRANSFER_SHEET_MAX}건까지 선택할 수 있습니다.`);
     } else {
       setSheetIds([...sheetIds, id]);
     }
@@ -101,6 +95,9 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
     
     return matchesSearch && matchesStatus && matchesType && matchesSettle(transaction);
   }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const selectableIds = filteredTransactions
+    .filter((tx) => transferStatus(tx) === 'transferring' && tx.bigsTransferStatus !== 'REGISTERED')
+    .map((tx) => tx.id);
 
   const handleExport = async () => {
     const data = filteredTransactions.map(tx => {
@@ -263,7 +260,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
             </button>
             <button hidden={!isSuperAdmin()}
               onClick={handleTransferSheet}
-              disabled={sheetIds.length === 0 || sheetBusy}
+              disabled={sheetIds.length === 0 || sheetIds.length > TRANSFER_SHEET_MAX || sheetBusy}
               className="flex items-center gap-1.5 px-3 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -277,16 +274,6 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
               <Send className="w-3.5 h-3.5" />
               이체 등록하기 ({sheetIds.length})
             </button>
-            {todayOnly && (
-              <button hidden={isViewer()}
-                onClick={() => setRegisterAll(true)}
-                disabled={registrable.length === 0 || sheetBusy}
-                className="flex items-center gap-1.5 px-3 py-2 bg-white text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Send className="w-3.5 h-3.5" />
-                전체 이체 등록 ({registrable.length})
-              </button>
-            )}
           </div>
 
           {/* 상태 필터 */}
@@ -388,7 +375,23 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
             <table className="w-full">
               <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_#f3f4f6]">
                 <tr className="border-b border-gray-100">
-                  <th className="pl-5 py-3 w-8"><span className="sr-only">송금 대상 선택</span></th>
+                  <th className="pl-5 py-3 w-8">
+                    {!isViewer() && selectableIds.length > 0 && (
+                      <input
+                        type="checkbox"
+                        aria-label="송금 대상 전체 선택"
+                        checked={selectableIds.every((id) => sheetIds.includes(id))}
+                        onChange={(e) =>
+                          setSheetIds(
+                            e.target.checked
+                              ? [...new Set([...sheetIds, ...selectableIds])]
+                              : sheetIds.filter((id) => !selectableIds.includes(id)),
+                          )
+                        }
+                        className="w-4 h-4 accent-gray-900 cursor-pointer"
+                      />
+                    )}
+                  </th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">거래 정보</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">회원</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider">유형</th>
@@ -493,14 +496,13 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
         </div>
       </div>
 
-      {(showBigsRegister || registerAll) && (
+      {showBigsRegister && (
         <BigsTransferRegisterModal
-          transactions={registerAll ? registrable : baseTransactions.filter((tx) => sheetIds.includes(tx.id))}
+          transactions={baseTransactions.filter((tx) => sheetIds.includes(tx.id))}
           memberNames={Object.fromEntries(mockMembers.map((m) => [m.code, m.name]))}
           onClose={(registeredIds) => {
             setSheetIds(sheetIds.filter((id) => !registeredIds.includes(id)));
             setShowBigsRegister(false);
-            setRegisterAll(false);
             if (registeredIds.length > 0) void loadAdminData();
           }}
         />

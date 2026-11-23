@@ -38,6 +38,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
   const handleFailTransfer = async () => {
     const reason = prompt('송금 실패 사유를 입력해주세요. (예: 계좌번호 오류, 예금주 불일치)')?.trim();
     if (!reason) return;
+    if (transaction.bigsTransferStatus === 'REGISTERED' && !confirm('이체가 등록되어 대기 중인 건입니다.\n이체가 실패했거나 삭제된 것을 확인한 경우에만 진행하세요. 대기 중인 이체가 남아 있으면 나중에 송금될 수 있습니다.\n계속할까요?')) return;
     if (!confirm('송금 실패로 처리하면 사용자가 계좌를 수정하기 전까지 이 계약은 결제할 수 없고, 사용자에게 송금 실패·계좌 수정 요청 알림이 갑니다.\n결제(카드) 취소는 하지 않습니다. 진행할까요?')) return;
     setReceiptBusy(true);
     try {
