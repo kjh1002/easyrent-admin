@@ -4,7 +4,8 @@ import { loadAdminData, mockMembers, mockTransactions, isViewer, isSuperAdmin } 
 import { transferStatus, isTodayTransfer, isCancelRequested, type Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
-import { fetchTransferSheet, recordExport, releaseBigsTransfer } from '../api/adminApi';
+import { fetchTransferSheet, recordExport } from '../api/adminApi';
+import { ReleaseTransferDialog } from './ReleaseTransferDialog';
 import { BigsTransferRegisterModal } from './BigsTransferRegisterModal';
 
 const TRANSFER_SHEET_MAX = 10;
@@ -32,16 +33,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
   const [sheetBusy, setSheetBusy] = useState(false);
   const [showBigsRegister, setShowBigsRegister] = useState(false);
 
-  const handleRelease = async (tx: Transaction) => {
-    if (!confirm('등록 해제는 이지렌트의 이체 대기 표시만 풀어 다시 등록할 수 있게 합니다. 빅스 전산의 건은 지워지지 않습니다.\n빅스 관리 화면(계좌 > API 이체)에서 이 건을 이미 삭제한 경우에만 해제하세요. 빅스에 건이 남아 있는 채로 다시 등록하면 임대인에게 이중 송금될 수 있습니다.\n송금에 실패한 건이라면 해제하지 말고, 건을 열어 송금 실패 처리를 하세요.\n해제할까요?')) return;
-    try {
-      await releaseBigsTransfer(tx.id);
-      await loadAdminData();
-      alert('이체 대기 표시를 풀었습니다. 이제 이 건을 다시 등록할 수 있습니다.\n빅스 전산의 건은 지워지지 않았으니, 남아 있다면 다시 등록하지 마세요.');
-    } catch (e) {
-      alert(e instanceof Error ? e.message : '등록 해제에 실패했습니다.');
-    }
-  };
+  const [releaseTarget, setReleaseTarget] = useState<Transaction | null>(null);
 
   const toggleSheetId = (id: string) => {
     if (sheetIds.includes(id)) {
@@ -206,7 +198,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
           <h1 className="text-[22px] text-gray-900 tracking-[-0.3px]">{cancelOnly ? '취소 요청' : todayOnly ? '오늘 송금건' : '거래 내역'}</h1>
-          <p className="text-[13px] text-gray-400 mt-1">{cancelOnly ? '사용자가 취소를 눌렀지만 다날 취소가 실패한 결제입니다. 건을 열어 취소를 재시도하고, 안 되면 다날에 메일로 요청하세요.' : todayOnly ? '송금일이 오늘이거나 지났는데 아직 송금하지 않은 결제입니다. 송금 실패 건은 사용자가 계좌를 고치면 다시 표시됩니다.' : '모든 결제 및 환불 내역을 실시간으로 확인하세요.'}</p>
+          <p className="text-[13px] text-gray-400 mt-1">{cancelOnly ? '사용자가 취소를 눌렀지만 다날 취소가 실패한 결제입니다. 건을 열어 취소를 재시도하고, 안 되면 다날에 메일로 요청하세요.' : todayOnly ? '송금일이 오늘이거나 지났는데 아직 송금하지 않은 결제입니다. 송금 실패 처리한 건은 여기서 빠지며, 거래 내역의 송금 실패 탭에서 열어 결제를 취소할 수 있습니다.' : '모든 결제 및 환불 내역을 실시간으로 확인하세요.'}</p>
         </div>
       </div>
 
@@ -471,7 +463,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
                               <span className="px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-[12px]">이체 대기</span>
                               <button hidden={!isSuperAdmin()}
                                 type="button"
-                                onClick={() => handleRelease(transaction)}
+                                onClick={() => setReleaseTarget(transaction)}
                                 className="text-[12px] text-gray-500 underline hover:text-gray-900"
                               >
                                 등록 해제
@@ -506,6 +498,14 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
             setShowBigsRegister(false);
             if (registeredIds.length > 0) void loadAdminData();
           }}
+        />
+      )}
+
+      {releaseTarget && (
+        <ReleaseTransferDialog
+          transaction={releaseTarget}
+          memberName={mockMembers.find((m) => m.code === releaseTarget.memberCode)?.name}
+          onClose={() => setReleaseTarget(null)}
         />
       )}
 
