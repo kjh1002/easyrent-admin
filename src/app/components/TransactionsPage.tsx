@@ -33,10 +33,11 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
   const [showBigsRegister, setShowBigsRegister] = useState(false);
 
   const handleRelease = async (tx: Transaction) => {
-    if (!confirm('빅스 관리 화면(계좌 > API 이체)에서 이 건을 이미 삭제한 경우에만 해제하세요.\n빅스에 건이 남아 있는 채로 해제하고 다시 등록하면 임대인에게 이중 송금될 수 있습니다.\n해제할까요?')) return;
+    if (!confirm('등록 해제는 이지렌트의 이체 대기 표시만 풀어 다시 등록할 수 있게 합니다. 빅스 전산의 건은 지워지지 않습니다.\n빅스 관리 화면(계좌 > API 이체)에서 이 건을 이미 삭제한 경우에만 해제하세요. 빅스에 건이 남아 있는 채로 다시 등록하면 임대인에게 이중 송금될 수 있습니다.\n송금에 실패한 건이라면 해제하지 말고, 건을 열어 송금 실패 처리를 하세요.\n해제할까요?')) return;
     try {
       await releaseBigsTransfer(tx.id);
       await loadAdminData();
+      alert('이체 대기 표시를 풀었습니다. 이제 이 건을 다시 등록할 수 있습니다.\n빅스 전산의 건은 지워지지 않았으니, 남아 있다면 다시 등록하지 마세요.');
     } catch (e) {
       alert(e instanceof Error ? e.message : '등록 해제에 실패했습니다.');
     }

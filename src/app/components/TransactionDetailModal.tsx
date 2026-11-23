@@ -39,14 +39,14 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
     const reason = prompt('송금 실패 사유를 입력해주세요. (예: 계좌번호 오류, 예금주 불일치)')?.trim();
     if (!reason) return;
     if (transaction.bigsTransferStatus === 'REGISTERED' && !confirm('이체가 등록되어 대기 중인 건입니다.\n이체가 실패했거나 삭제된 것을 확인한 경우에만 진행하세요. 대기 중인 이체가 남아 있으면 나중에 송금될 수 있습니다.\n계속할까요?')) return;
-    if (!confirm('송금 실패로 처리하면 사용자가 계좌를 수정하기 전까지 이 계약은 결제할 수 없고, 사용자에게 송금 실패·계좌 수정 요청 알림이 갑니다.\n결제(카드) 취소는 하지 않습니다. 진행할까요?')) return;
+    if (!confirm('송금 실패로 처리하면 사용자가 계좌를 수정하기 전까지 이 계약은 결제할 수 없고, 사용자에게 송금 실패·계좌 수정 요청 알림이 갑니다.\n결제(카드)는 자동으로 취소되지 않습니다. 환불하려면 처리 후 이 창 위쪽의 결제 취소를 누르세요. 진행할까요?')) return;
     setReceiptBusy(true);
     try {
       const res = await failTransfer(transaction.id, reason);
       transaction.transferFailedAt = String(res.transferFailedAt).replace('T', ' ').slice(0, 19);
       transaction.transferFailReason = reason;
       transaction.canCompleteTransfer = false;
-      alert('송금 실패 처리했습니다. 사용자에게 계좌 수정 요청 알림을 보냈습니다.');
+      alert("송금 실패 처리했습니다. 사용자에게 계좌 수정 요청 알림을 보냈습니다.\n환불하려면 이 창 위쪽의 결제 취소를 누르세요.");
       onClose();
     } catch (e) {
       alert(e instanceof Error ? e.message : '송금 실패 처리에 실패했습니다.');
@@ -287,15 +287,16 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                 </div>
                 {getStatusBadge(transferStatus(transaction))}
               </div>
-              {transferStatus(transaction) === 'cancel_requested' && (
+              {['cancel_requested', 'transfer_failed'].includes(transferStatus(transaction)) && (
                 <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-4 space-y-3">
                   <p className="text-[13px] text-red-700">
-                    사용자가 취소를 요청했지만 다날 취소가 실패한 건입니다{transaction.cancelRequestedAt ? ` (요청 ${transaction.cancelRequestedAt})` : ''}.
-                    임대인 송금은 막혀 있습니다. 먼저 취소를 재시도하고, 안 되면 아래 문구로 다날에 메일을 보내세요.
+                    {transaction.transferFailedAt
+                      ? `임대인 송금에 실패해 환불이 필요한 건입니다 (실패 처리 ${transaction.transferFailedAt}${transaction.transferFailReason ? ` · 사유: ${transaction.transferFailReason}` : ''}). 먼저 결제 취소를 누르고, 안 되면 아래 문구로 다날에 메일을 보내세요.`
+                      : `사용자가 취소를 요청했지만 다날 취소가 실패한 건입니다${transaction.cancelRequestedAt ? ` (요청 ${transaction.cancelRequestedAt})` : ''}. 임대인 송금은 막혀 있습니다. 먼저 취소를 재시도하고, 안 되면 아래 문구로 다날에 메일을 보내세요.`}
                   </p>
                   <pre className="whitespace-pre-wrap rounded bg-white border border-red-100 p-3 text-[12px] text-gray-700 font-mono">{danalMailText}</pre>
                   <div className="flex flex-wrap gap-2" hidden={isViewer()}>
-                    <button onClick={() => finishCancel(false)} className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 text-[13px]">취소 재시도</button>
+                    <button onClick={() => finishCancel(false)} className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 text-[13px]">{transaction.transferFailedAt ? '결제 취소' : '취소 재시도'}</button>
                     <button onClick={() => navigator.clipboard.writeText(danalMailText).then(() => alert('복사되었습니다.'))} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-[13px]">다날 요청 문구 복사</button>
                     <button onClick={() => finishCancel(true)} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-[13px]">다날 취소 확인 후 완료 처리</button>
                   </div>
