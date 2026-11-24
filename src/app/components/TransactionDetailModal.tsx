@@ -206,7 +206,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
     `CPID: ${transaction.cpid ?? ''}`,
     `원거래일자: ${transaction.date.slice(0, 10)}`,
     `TID: ${transaction.approvalNumber ?? ''}`,
-    '승인번호: ', // 카드 승인번호는 저장하지 않는다 — 다날 가맹점 관리자에서 확인해 채운다
+    `승인번호: ${transaction.cardApprovalNumber ?? ''}`,
     `원거래금액: ${transaction.amount.toLocaleString()}원`,
     `취소요청금액: ${transaction.amount.toLocaleString()}원 (전액)`,
     '',
@@ -345,7 +345,8 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                     <div className="space-y-2.5 text-[13px]">
                       <div className="flex justify-between"><span className="text-gray-500">결제 방법</span><span className="text-gray-900">{transaction.paymentMethod || '-'}</span></div>
                       <div className="flex justify-between"><span className="text-gray-500">카드 번호</span><span className="text-gray-900 font-mono">{transaction.cardNumber}</span></div>
-                      <div className="flex justify-between"><span className="text-gray-500">승인번호</span><span className="text-gray-900 font-mono">{transaction.approvalNumber || '-'}</span></div>
+                      <div className="flex justify-between"><span className="text-gray-500">승인번호</span><span className="text-gray-900 font-mono">{transaction.cardApprovalNumber || '-'}</span></div>
+                      <div className="flex justify-between"><span className="text-gray-500">다날 거래번호</span><span className="text-gray-900 font-mono">{transaction.approvalNumber || '-'}</span></div>
                     </div>
                   </RevealGuard>
                 </div>

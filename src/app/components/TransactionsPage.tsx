@@ -106,6 +106,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
         '금액': tx.amount.toLocaleString() + '원',
         '상태': getStatusText(transferStatus(tx)),
         '카드번호': tx.cardNumber,
+        '승인번호': tx.cardApprovalNumber ?? '',
         '메모': tx.memo || ''
       };
     });
@@ -209,10 +210,10 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
           <p className="text-[12px] text-gray-400 mb-1">총 거래 건수</p>
           <p className="text-[24px] text-gray-900 tracking-tight">{filteredTransactions.length}<span className="text-[14px] text-gray-400 ml-0.5">건</span></p>
           <p className="text-[12px] text-gray-400 mt-2">
-            대기중 <span className="text-amber-600">{filteredTransactions.filter(tx => tx.status === 'pending').length}건</span>
+            {cancelOnly ? '취소 요청 금액 ' : '대기중 '}<span className="text-amber-600">{cancelOnly ? `${filteredTransactions.reduce((sum, tx) => sum + tx.amount, 0).toLocaleString()}원` : `${filteredTransactions.filter(tx => tx.status === 'pending').length}건`}</span>
           </p>
         </div>
-        {SETTLEMENTS.map((s) => {
+        {!cancelOnly && SETTLEMENTS.map((s) => {
           const need = settleSummary(s.id, 'transferring');
           const done = settleSummary(s.id, 'completed');
           return (
@@ -252,7 +253,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
               <Download className="w-3.5 h-3.5" />
               {cancelOnly ? '취소 요청' : todayOnly ? '오늘 송금건' : '거래 내역'} 다운로드
             </button>
-            <button hidden={!isSuperAdmin()}
+            <button hidden={!isSuperAdmin() || cancelOnly}
               onClick={handleTransferSheet}
               disabled={sheetIds.length === 0 || sheetIds.length > TRANSFER_SHEET_MAX || sheetBusy}
               className="flex items-center gap-1.5 px-3 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
@@ -260,7 +261,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
               <FileSpreadsheet className="w-3.5 h-3.5" />
               복수이체 양식 ({sheetIds.length}/{TRANSFER_SHEET_MAX})
             </button>
-            <button hidden={isViewer()}
+            <button hidden={isViewer() || cancelOnly}
               onClick={() => setShowBigsRegister(true)}
               disabled={sheetIds.length === 0 || sheetBusy}
               className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-[13px] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
@@ -271,7 +272,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
           </div>
 
           {/* 상태 필터 */}
-          <div className="flex items-center gap-2">
+          <div className={cancelOnly ? 'hidden' : 'flex items-center gap-2'}>
             <span className="text-[11px] text-gray-400 uppercase tracking-wider shrink-0">상태</span>
             <div className="w-px h-4 bg-gray-300 shrink-0" />
             <div className="overflow-x-auto">

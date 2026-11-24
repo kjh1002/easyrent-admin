@@ -61,6 +61,7 @@ export interface Transaction {
   // 거래 상세 모달용 확장 필드 (백엔드 bootstrap 이 채워줌)
   paymentType?: string; // "정기 결제 (매월 자동)"
   approvalNumber?: string; // PG 승인번호
+  cardApprovalNumber?: string | null;
   paymentMethod?: string; // "하나은행 신용카드"
   paymentDay?: string; // "매월 5일"
   nextPaymentDate?: string; // "yyyy-MM-dd"
