@@ -5,7 +5,7 @@ import { loadAdminData, mockMembers, mockTransactions, isViewer, isSuperAdmin } 
 import { transferStatus, isTodayTransfer, isCancelRequested, type Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
-import { fetchTransferSheet, recordExport } from '../api/adminApi';
+import { fetchTransferSheet, exportTransactionCards } from '../api/adminApi';
 import { ReleaseTransferDialog } from './ReleaseTransferDialog';
 import { BigsTransferRegisterModal } from './BigsTransferRegisterModal';
 
@@ -89,12 +89,23 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
     
     return matchesSearch && matchesStatus && matchesType && matchesSettle(transaction);
   }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  const selectableIds = filteredTransactions
-    .filter((tx) => transferStatus(tx) === 'transferring' && tx.bigsTransferStatus !== 'REGISTERED')
-    .map((tx) => tx.id);
+  const isSelectable = (tx: Transaction) =>
+    cancelOnly || (transferStatus(tx) === 'transferring' && tx.bigsTransferStatus !== 'REGISTERED');
+  const selectableIds = filteredTransactions.filter(isSelectable).map((tx) => tx.id);
+  const exportTargets = cancelOnly && sheetIds.length > 0
+    ? filteredTransactions.filter((tx) => sheetIds.includes(tx.id))
+    : filteredTransactions;
 
   const handleExport = async () => {
-    const data = filteredTransactions.map(tx => {
+    let cards: Record<string, { cardNumber?: string | null; approvalNumber?: string | null }>;
+    try {
+      const { rows } = await exportTransactionCards(exportTargets.map((tx) => tx.id));
+      cards = Object.fromEntries(rows.map((r) => [r.id, r]));
+    } catch (e) {
+      showAlert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
+      return;
+    }
+    const data = exportTargets.map(tx => {
       const member = mockMembers.find(m => m.code === tx.memberCode);
       return {
         '거래일시': tx.date,
@@ -105,18 +116,12 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
         '송금예정일': tx.dueDate || '-',
         '금액': tx.amount.toLocaleString() + '원',
         '상태': getStatusText(transferStatus(tx)),
-        '카드번호': tx.cardNumber,
-        '승인번호': tx.cardApprovalNumber ?? '',
+        '카드번호': cards[tx.id]?.cardNumber ?? '',
+        '승인번호': cards[tx.id]?.approvalNumber ?? '',
         '메모': tx.memo || ''
       };
     });
 
-    try {
-      await recordExport('TRANSACTION_EXPORT', data);
-    } catch (e) {
-      showAlert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
-      return;
-    }
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '거래내역');
@@ -251,7 +256,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
               className="flex items-center gap-1.5 px-3 py-2 bg-[#217346] text-white rounded-lg hover:bg-[#1a5c38] transition-colors text-[13px] whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
-              {cancelOnly ? '취소 요청' : todayOnly ? '오늘 송금건' : '거래 내역'} 다운로드
+              {cancelOnly ? '취소 요청' : todayOnly ? '오늘 송금건' : '거래 내역'} 다운로드{cancelOnly && sheetIds.length > 0 ? ` (${sheetIds.length})` : ''}
             </button>
             <button hidden={!isSuperAdmin() || cancelOnly}
               onClick={handleTransferSheet}
@@ -374,7 +379,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
                     {!isViewer() && selectableIds.length > 0 && (
                       <input
                         type="checkbox"
-                        aria-label="송금 대상 전체 선택"
+                        aria-label={cancelOnly ? '전체 선택' : '송금 대상 전체 선택'}
                         checked={selectableIds.every((id) => sheetIds.includes(id))}
                         onChange={(e) =>
                           setSheetIds(
@@ -406,10 +411,10 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
                       onClick={() => setSelectedTransaction(transaction)}
                     >
                       <td className={`pl-4 py-3.5 border-l-4 ${settle?.id === 'pre' ? 'border-orange-400' : 'border-transparent'}`} onClick={(e) => e.stopPropagation()}>
-                        {!isViewer() && transferStatus(transaction) === 'transferring' && transaction.bigsTransferStatus !== 'REGISTERED' && (
+                        {!isViewer() && isSelectable(transaction) && (
                           <input
                             type="checkbox"
-                            aria-label="송금 대상으로 선택"
+                            aria-label={cancelOnly ? '선택' : '송금 대상으로 선택'}
                             checked={sheetIds.includes(transaction.id)}
                             onChange={() => toggleSheetId(transaction.id)}
                             className="w-4 h-4 accent-gray-900 cursor-pointer"
