@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { showAlert } from './AppDialog';
 import { Eye, Loader2, ShieldAlert } from 'lucide-react';
 import { recordPiiAccess, type PiiTargetType } from '../api/adminApi';
 
@@ -36,7 +37,7 @@ export function RevealGuard({ targetType, targetId, fields, label = '민감정�
       setRevealed(true);
     } catch {
       // 감사 기록 호출이 인증 만료 등으로 실패하면 열람을 허용하지 않는다(보안 우선).
-      alert('열람 기록에 실패했습니다. 잠시 후 다시 시도해주세요.');
+      showAlert('열람 기록에 실패했습니다. 잠시 후 다시 시도해주세요.');
     } finally {
       setLoading(false);
     }

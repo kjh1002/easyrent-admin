@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { showAlert } from './AppDialog';
 import { Search, Download, CreditCard, FileSpreadsheet, Send } from 'lucide-react';
 import { loadAdminData, mockMembers, mockTransactions, isViewer, isSuperAdmin } from '../data/mockData';
 import { transferStatus, isTodayTransfer, isCancelRequested, type Transaction } from '../types';
@@ -69,7 +70,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
       XLSX.writeFile(wb, `송금관리_복수이체_${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}.xlsx`);
       setSheetIds([]);
     } catch (e) {
-      alert(e instanceof Error ? e.message : '복수이체 양식 생성에 실패했습니다.');
+      showAlert(e instanceof Error ? e.message : '복수이체 양식 생성에 실패했습니다.');
     } finally {
       setSheetBusy(false);
     }
@@ -112,7 +113,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
     try {
       await recordExport('TRANSACTION_EXPORT', data);
     } catch (e) {
-      alert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
+      showAlert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
       return;
     }
     const ws = XLSX.utils.json_to_sheet(data);

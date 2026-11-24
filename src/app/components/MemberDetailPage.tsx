@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { showAlert } from './AppDialog';
 import { ArrowLeft, CreditCard, FileText, AlertCircle, CheckCircle, X, XCircle, Eye, ShieldAlert } from 'lucide-react';
 import { mockMembers, mockTransactions, mockContracts, isViewer } from '../data/mockData';
 import { updateMemberStatus, revealMember } from '../api/adminApi';
@@ -67,7 +68,7 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
       setRevealed(await revealMember(memberCode));
     } catch (e) {
       const reason = e instanceof Error && e.message ? e.message : '다시 시도해주세요.';
-      alert(`개인정보 열람에 실패했습니다.\n${reason}`);
+      showAlert(`개인정보 열람에 실패했습니다.\n${reason}`);
     } finally {
       setRevealing(false);
     }
@@ -77,11 +78,11 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
     try {
       await updateMemberStatus(memberCode, 'suspended');
       if (member) member.status = 'suspended';
-      alert('회원이 정지되었습니다. 해당 계정은 로그인이 차단됩니다.');
+      showAlert('회원이 정지되었습니다. 해당 계정은 로그인이 차단됩니다.');
       setShowSuspendConfirm(false);
     } catch (e) {
       const reason = e instanceof Error && e.message ? e.message : '다시 시도해주세요.';
-      alert(`회원 정지에 실패했습니다.\n${reason}`);
+      showAlert(`회원 정지에 실패했습니다.\n${reason}`);
     }
   };
 
@@ -89,12 +90,12 @@ export function MemberDetailPage({ memberCode, onBack, isModal = false }: Member
     try {
       await updateMemberStatus(memberCode, 'withdrawn');
       if (member) member.status = 'withdrawn';
-      alert('회원 탈퇴 처리가 완료되었습니다.');
+      showAlert('회원 탈퇴 처리가 완료되었습니다.');
       setShowDeleteConfirm(false);
       onBack();
     } catch (e) {
       const reason = e instanceof Error && e.message ? e.message : '다시 시도해주세요.';
-      alert(`회원 탈퇴 처리에 실패했습니다.\n${reason}`);
+      showAlert(`회원 탈퇴 처리에 실패했습니다.\n${reason}`);
     }
   };
 

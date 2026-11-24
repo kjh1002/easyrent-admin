@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { askConfirm, askPrompt, showAlert } from './AppDialog';
 import { X, AlertCircle, ChevronRight, Upload, FileText, CheckCircle2, Loader2 } from 'lucide-react';
 import { transferStatus, type Transaction } from '../types';
 import { mockMembers, isViewer } from '../data/mockData';
@@ -36,20 +37,20 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
   const [failReason, setFailReason] = useState<string | null>(transaction.transferFailReason ?? null);
 
   const handleFailTransfer = async () => {
-    const reason = prompt('송금 실패 사유를 입력해주세요. (예: 계좌번호 오류, 예금주 불일치)')?.trim();
+    const reason = (await askPrompt('송금 실패 사유를 입력해주세요. (예: 계좌번호 오류, 예금주 불일치)'))?.trim();
     if (!reason) return;
-    if (transaction.bigsTransferStatus === 'REGISTERED' && !confirm('이체가 등록되어 대기 중인 건입니다.\n이체가 실패했거나 삭제된 것을 확인한 경우에만 진행하세요. 대기 중인 이체가 남아 있으면 나중에 송금될 수 있습니다.\n계속할까요?')) return;
-    if (!confirm('송금 실패로 처리하면 사용자가 계좌를 수정하기 전까지 이 계약은 결제할 수 없고, 사용자에게 송금 실패·계좌 수정 요청 알림이 갑니다.\n결제(카드)는 자동으로 취소되지 않습니다. 환불하려면 처리 후 이 창 위쪽의 결제 취소를 누르세요. 진행할까요?')) return;
+    if (transaction.bigsTransferStatus === 'REGISTERED' && !await askConfirm('이체가 등록되어 대기 중인 건입니다.\n이체가 실패했거나 삭제된 것을 확인한 경우에만 진행하세요. 대기 중인 이체가 남아 있으면 나중에 송금될 수 있습니다.\n계속할까요?')) return;
+    if (!await askConfirm('송금 실패로 처리하면 사용자가 계좌를 수정하기 전까지 이 계약은 결제할 수 없고, 사용자에게 송금 실패·계좌 수정 요청 알림이 갑니다.\n결제(카드)는 자동으로 취소되지 않습니다. 환불하려면 처리 후 이 창 위쪽의 결제 취소를 누르세요. 진행할까요?')) return;
     setReceiptBusy(true);
     try {
       const res = await failTransfer(transaction.id, reason);
       transaction.transferFailedAt = String(res.transferFailedAt).replace('T', ' ').slice(0, 19);
       transaction.transferFailReason = reason;
       transaction.canCompleteTransfer = false;
-      alert("송금 실패 처리했습니다. 사용자에게 계좌 수정 요청 알림을 보냈습니다.\n환불하려면 이 창 위쪽의 결제 취소를 누르세요.");
+      showAlert("송금 실패 처리했습니다. 사용자에게 계좌 수정 요청 알림을 보냈습니다.\n환불하려면 이 창 위쪽의 결제 취소를 누르세요.");
       onClose();
     } catch (e) {
-      alert(e instanceof Error ? e.message : '송금 실패 처리에 실패했습니다.');
+      showAlert(e instanceof Error ? e.message : '송금 실패 처리에 실패했습니다.');
     } finally {
       setReceiptBusy(false);
     }
@@ -97,9 +98,9 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
       setCanComplete(false);
       setTransferDone(true);
       applyReceiptResult(res);
-      alert('송금 완료 처리되었습니다.');
+      showAlert('송금 완료 처리되었습니다.');
     } catch (e) {
-      alert(e instanceof Error ? e.message : '송금 완료 처리에 실패했습니다.');
+      showAlert(e instanceof Error ? e.message : '송금 완료 처리에 실패했습니다.');
     } finally {
       setReceiptBusy(false);
     }
@@ -107,7 +108,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
 
   const handleAttachReceipt = async () => {
     if (!receiptFile && !bigsCode.trim()) {
-      alert('이체확인증 파일 또는 이체 거래번호를 입력해주세요.');
+      showAlert('이체확인증 파일 또는 이체 거래번호를 입력해주세요.');
       return;
     }
     setReceiptBusy(true);
@@ -118,9 +119,9 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
       if (bigsCode.trim()) body.bigsPaymentCode = bigsCode.trim();
       const res = await attachReceipt(transaction.id, body);
       applyReceiptResult(res);
-      alert('이체확인증이 첨부되었습니다.');
+      showAlert('이체확인증이 첨부되었습니다.');
     } catch (e) {
-      alert(e instanceof Error ? e.message : '이체확인증 첨부에 실패했습니다.');
+      showAlert(e instanceof Error ? e.message : '이체확인증 첨부에 실패했습니다.');
     } finally {
       setReceiptBusy(false);
     }
@@ -132,10 +133,10 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
       if (res.available && res.url) {
         window.open(res.url, '_blank', 'noopener');
       } else {
-        alert('이체확인증을 불러올 수 없습니다.');
+        showAlert('이체확인증을 불러올 수 없습니다.');
       }
     } catch {
-      alert('이체확인증 열람에 실패했습니다.');
+      showAlert('이체확인증 열람에 실패했습니다.');
     }
   };
 
@@ -189,11 +190,11 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
     try {
       await cancelTransaction(transaction.id);
       transaction.status = 'failed';
-      alert('결제가 취소되었습니다.');
+      showAlert('결제가 취소되었습니다.');
       setShowCancelConfirm(false);
       onClose();
     } catch (e) {
-      alert('결제 취소에 실패했습니다. 이미 임대인에게 송금 완료된 결제는 취소할 수 없습니다.');
+      showAlert('결제 취소에 실패했습니다. 이미 임대인에게 송금 완료된 결제는 취소할 수 없습니다.');
     }
   };
 
@@ -213,13 +214,13 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
   ].join('\n');
 
   const finishCancel = async (pgAlreadyCanceled: boolean) => {
-    if (pgAlreadyCanceled && !confirm('다날에서 이 결제가 실제로 취소된 것을 확인하셨나요?\n다날 API 호출 없이 취소 완료 처리하고 사용자에게 취소 알림을 보냅니다.')) return;
+    if (pgAlreadyCanceled && !await askConfirm('다날에서 이 결제가 실제로 취소된 것을 확인하셨나요?\n다날 API 호출 없이 취소 완료 처리하고 사용자에게 취소 알림을 보냅니다.')) return;
     try {
       await cancelTransaction(transaction.id, undefined, pgAlreadyCanceled);
-      alert('결제가 취소되었습니다. 사용자에게 취소 알림이 발송됩니다.');
+      showAlert('결제가 취소되었습니다. 사용자에게 취소 알림이 발송됩니다.');
       window.location.reload();
     } catch (e) {
-      alert('다날 취소에 실패했습니다. 다날 요청 문구를 복사해 메일로 취소를 요청하세요.');
+      showAlert('다날 취소에 실패했습니다. 다날 요청 문구를 복사해 메일로 취소를 요청하세요.');
     }
   };
 
@@ -297,7 +298,7 @@ export function TransactionDetailModal({ transaction, onClose }: TransactionDeta
                   <pre className="whitespace-pre-wrap rounded bg-white border border-red-100 p-3 text-[12px] text-gray-700 font-mono">{danalMailText}</pre>
                   <div className="flex flex-wrap gap-2" hidden={isViewer()}>
                     <button onClick={() => finishCancel(false)} className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 text-[13px]">{transaction.transferFailedAt ? '결제 취소' : '취소 재시도'}</button>
-                    <button onClick={() => navigator.clipboard.writeText(danalMailText).then(() => alert('복사되었습니다.'))} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-[13px]">다날 요청 문구 복사</button>
+                    <button onClick={() => navigator.clipboard.writeText(danalMailText).then(() => showAlert('복사되었습니다.'))} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-[13px]">다날 요청 문구 복사</button>
                     <button onClick={() => finishCancel(true)} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-[13px]">다날 취소 확인 후 완료 처리</button>
                   </div>
                 </div>

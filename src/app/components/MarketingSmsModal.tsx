@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { askConfirm, showAlert } from './AppDialog';
 import { X, Send, Eye, Loader2, AlertCircle } from 'lucide-react';
 import { previewMarketingSms, sendMarketingSms, type MarketingSmsResult } from '../api/adminApi';
 
@@ -36,7 +37,7 @@ export function MarketingSmsModal({ selectedCodes, onClose, onSent }: MarketingS
     try {
       await action();
     } catch (e) {
-      alert(`${failMessage}\n${e instanceof Error && e.message ? e.message : '다시 시도해주세요.'}`);
+      showAlert(`${failMessage}\n${e instanceof Error && e.message ? e.message : '다시 시도해주세요.'}`);
     } finally {
       setBusy(false);
     }
@@ -45,11 +46,11 @@ export function MarketingSmsModal({ selectedCodes, onClose, onSent }: MarketingS
   const handlePreview = () =>
     run(async () => setPreview(await previewMarketingSms(body())), '미리보기에 실패했습니다.');
 
-  const handleSend = () => {
-    if (!preview || !confirm(`${preview.targetCount}명에게 광고 문자를 발송합니다. 발송 후에는 취소할 수 없습니다.`)) return;
+  const handleSend = async () => {
+    if (!preview || !await askConfirm(`${preview.targetCount}명에게 광고 문자를 발송합니다. 발송 후에는 취소할 수 없습니다.`)) return;
     run(async () => {
       const result = await sendMarketingSms(body());
-      alert(`${result.targetCount}명에게 발송을 요청했습니다.`);
+      showAlert(`${result.targetCount}명에게 발송을 요청했습니다.`);
       onSent();
     }, '발송에 실패했습니다.');
   };

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { askConfirm, showAlert } from './AppDialog';
 import { Search, Download, UserCheck, Ban, UserX, ChevronDown, MessageSquare } from 'lucide-react';
 import { mockMembers, syncMembers, useAdminDataVersion, isViewer } from '../data/mockData';
 import { updateMemberStatus, exportMembers, type MemberStatusValue } from '../api/adminApi';
@@ -56,7 +57,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
         )
       );
       const reason = e instanceof Error && e.message ? e.message : '다시 시도해주세요.';
-      alert(`회원 상태 변경에 실패했습니다.\n${reason}`);
+      showAlert(`회원 상태 변경에 실패했습니다.\n${reason}`);
     }
   };
 
@@ -65,7 +66,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
     try {
       fullMembers = (await exportMembers()).members;
     } catch (e) {
-      alert(`엑셀 내보내기에 실패했습니다.\n${e instanceof Error && e.message ? e.message : '잠시 후 다시 시도해주세요.'}`);
+      showAlert(`엑셀 내보내기에 실패했습니다.\n${e instanceof Error && e.message ? e.message : '잠시 후 다시 시도해주세요.'}`);
       return;
     }
     const data = fullMembers.map(member => ({
@@ -316,8 +317,8 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                               )}
                               {member.status !== 'suspended' && member.status !== 'withdrawn' && (
                                 <button
-                                  onClick={() => {
-                                    if (confirm(`${member.name} 님의 계정을 정지하시겠습니까?`)) {
+                                  onClick={async () => {
+                                    if (await askConfirm(`${member.name} 님의 계정을 정지하시겠습니까?`)) {
                                       handleStatusChange(member.code, 'suspended');
                                       setExpandedMember(null);
                                     }
@@ -330,8 +331,8 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                               )}
                               {member.status !== 'withdrawn' && (
                                 <button
-                                  onClick={() => {
-                                    if (confirm(`${member.name} 님을 탈퇴 처리하시겠습니까? 이 작업은 신중하게 진행해주세요.`)) {
+                                  onClick={async () => {
+                                    if (await askConfirm(`${member.name} 님을 탈퇴 처리하시겠습니까? 이 작업은 신중하게 진행해주세요.`)) {
                                       handleStatusChange(member.code, 'withdrawn');
                                       setExpandedMember(null);
                                     }

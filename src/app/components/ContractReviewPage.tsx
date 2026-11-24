@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { askConfirm, askPrompt, showAlert } from './AppDialog';
 import { Search, Eye, CheckCircle, XCircle, Clock, Download, FileText, AlertCircle, Maximize2, ChevronLeft, ChevronRight, ShieldAlert, Trash2 } from 'lucide-react';
 import { mockMembers, mockContracts, syncContracts, useAdminDataVersion } from '../data/mockData';
 import { approveContract, rejectContract, deleteContract, fetchContractFileUrl, fetchLandlordAccount, recordExport } from '../api/adminApi';
@@ -347,7 +348,7 @@ export function ContractReviewPage() {
   );
 
   const handleApprove = async (contractId: string) => {
-    if (!confirm('이 계약서를 승인하시겠습니까?')) return;
+    if (!await askConfirm('이 계약서를 승인하시겠습니까?')) return;
     try {
       await approveContract(contractId);
       setContracts(prev =>
@@ -361,12 +362,12 @@ export function ContractReviewPage() {
       setSelectedContract(null);
     } catch (e) {
       const reason = e instanceof Error && e.message ? e.message : '수동 검수 대상이 아닐 수 있습니다.';
-      alert(`계약 승인에 실패했습니다.\n${reason}`);
+      showAlert(`계약 승인에 실패했습니다.\n${reason}`);
     }
   };
 
   const handleDelete = async (contractId: string) => {
-    const reason = prompt('이 계약을 삭제합니다. 삭제 사유를 입력해주세요.')?.trim();
+    const reason = (await askPrompt('이 계약을 삭제합니다. 삭제 사유를 입력해주세요.'))?.trim();
     if (!reason) return;
     try {
       await deleteContract(contractId, reason);
@@ -375,7 +376,7 @@ export function ContractReviewPage() {
       setSelectedContract(null);
     } catch (e) {
       const message = e instanceof Error && e.message ? e.message : '다시 시도해주세요.';
-      alert(`계약 삭제에 실패했습니다.\n${message}`);
+      showAlert(`계약 삭제에 실패했습니다.\n${message}`);
     }
   };
 
@@ -385,7 +386,7 @@ export function ContractReviewPage() {
     );
 
   const handleBulkDelete = async () => {
-    const reason = prompt(`선택한 계약 ${checkedIds.length}건을 삭제합니다. 삭제 사유를 입력해주세요.`)?.trim();
+    const reason = (await askPrompt(`선택한 계약 ${checkedIds.length}건을 삭제합니다. 삭제 사유를 입력해주세요.`))?.trim();
     if (!reason) return;
     const deleted: string[] = [];
     const failed: string[] = [];
@@ -399,7 +400,7 @@ export function ContractReviewPage() {
     }
     setContracts(prev => prev.filter(contract => !deleted.includes(contract.id)));
     setCheckedIds(failed.length ? checkedIds.filter(id => !deleted.includes(id)) : []);
-    alert(
+    showAlert(
       failed.length
         ? `${deleted.length}건 삭제, ${failed.length}건 실패\n${failed.join('\n')}`
         : `${deleted.length}건을 삭제했습니다.`,
@@ -408,11 +409,11 @@ export function ContractReviewPage() {
 
   const handleReject = async (contractId: string) => {
     if (!rejectReason.trim()) {
-      alert('반려 사유를 입력해주세요.');
+      showAlert('반려 사유를 입력해주세요.');
       return;
     }
 
-    if (!confirm('이 계약서를 반려하시겠습니까?')) return;
+    if (!await askConfirm('이 계약서를 반려하시겠습니까?')) return;
     try {
       await rejectContract(contractId, rejectReason);
       setContracts(prev =>
@@ -432,7 +433,7 @@ export function ContractReviewPage() {
       setRejectReason('');
     } catch (e) {
       const reason = e instanceof Error && e.message ? e.message : '수동 검수 대상이 아닐 수 있습니다.';
-      alert(`계약 반려에 실패했습니다.\n${reason}`);
+      showAlert(`계약 반려에 실패했습니다.\n${reason}`);
     }
   };
 
@@ -458,7 +459,7 @@ export function ContractReviewPage() {
     try {
       await recordExport('CONTRACT_EXPORT', data);
     } catch (e) {
-      alert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
+      showAlert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
       return;
     }
     const ws = XLSX.utils.json_to_sheet(data);
