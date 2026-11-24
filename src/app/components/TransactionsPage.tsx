@@ -474,7 +474,7 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
                           {transferStatus(transaction) === 'transferring' && transaction.bigsTransferStatus === 'FAILED' && (
                             <span
                               className="px-2 py-0.5 bg-rose-50 text-rose-600 rounded text-[12px]"
-                              title={transaction.bigsTransferFailReason ?? undefined}
+                              data-tip={transaction.bigsTransferFailReason ?? undefined}
                             >
                               이체 실패{transaction.bigsTransferFailReason ? ` · ${transaction.bigsTransferFailReason}` : ''}
                             </span>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { SelectBox } from './FormControls';
 import { Plus, X } from 'lucide-react';
 import {
   fetchAdminAccounts,
@@ -103,22 +104,13 @@ export function AdminAccountsPage() {
                   </td>
                   <td className="px-5 py-3">{a.name}</td>
                   <td className="px-5 py-3">
-                    <select
-                      aria-label={`${a.username} 권한`}
+                    <SelectBox
+                      ariaLabel={`${a.username} 권한`}
                       value={a.role}
                       disabled={isMe}
-                      onChange={(e) =>
-                        run(
-                          () => updateAdminRole(a.id, e.target.value as AdminRole),
-                          `${a.username} 권한을 ${ROLE_LABEL[e.target.value as AdminRole]}(으)로 바꿨습니다.`,
-                        )
-                      }
-                      className="h-9 px-2 rounded-md border border-gray-300 bg-white text-[13px] text-gray-900 disabled:bg-gray-100 disabled:text-gray-500"
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>{ROLE_LABEL[r]}</option>
-                      ))}
-                    </select>
+                      options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+                      onChange={(role) => run(() => updateAdminRole(a.id, role), `${a.username} 권한을 ${ROLE_LABEL[role]}(으)로 바꿨습니다.`)}
+                    />
                   </td>
                   <td className="px-5 py-3">{a.totpEnabled ? '사용' : '미설정'}</td>
                   <td className="px-5 py-3">{a.enabled ? '사용 중' : '중지됨'}</td>
@@ -283,11 +275,7 @@ function CreateDialog({
           <input className={inputCls} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
         </Field>
         <Field label="권한">
-          <select className={inputCls} value={role} onChange={(e) => setRole(e.target.value as AdminRole)}>
-            {ROLES.map((r) => (
-              <option key={r} value={r}>{ROLE_LABEL[r]}</option>
-            ))}
-          </select>
+          <SelectBox className="w-full h-10" value={role} onChange={setRole} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
         </Field>
         <p className="text-[12px] text-gray-600">첫 로그인 때 OTP 등록을 거칩니다. 로그인 후 비밀번호를 바꾸도록 안내해 주세요.</p>
         <DialogButtons onClose={onClose} submitLabel="추가" disabled={!valid} />

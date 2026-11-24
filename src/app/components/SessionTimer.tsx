@@ -42,7 +42,7 @@ export function SessionTimer({ onExpire }: { onExpire: () => void }) {
     <div className="flex items-center gap-2">
       <span
         className={`flex items-center gap-1 text-[13px] tabular-nums ${urgent ? 'text-red-500' : 'text-gray-500'}`}
-        title="자동 로그아웃까지 남은 시간"
+        data-tip="자동 로그아웃까지 남은 시간"
       >
         <Clock className="w-3.5 h-3.5" />
         {mm}:{ss}

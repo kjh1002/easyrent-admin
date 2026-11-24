@@ -56,7 +56,8 @@ export function Sidebar({ currentPage, onPageChange, isCollapsed, onToggleCollap
             <button
               key={item.id}
               onClick={() => onPageChange(item.id)}
-              title={isCollapsed ? item.label : undefined}
+              data-tip={isCollapsed ? item.label : undefined}
+              aria-label={item.label}
               className={`w-full flex items-center ${
                 isCollapsed ? 'justify-center px-0' : 'px-3'
               } py-2 rounded-md transition-colors duration-100 ${

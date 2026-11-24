@@ -31,6 +31,10 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!username.trim() || !password) {
+      setError('아이디와 비밀번호를 입력해주세요.');
+      return;
+    }
     setLoading(true);
     try {
       const res = await adminLogin(username.trim(), password);
@@ -62,6 +66,10 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const handleEnableFirst = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!otp.trim()) {
+      setError('인증 앱의 6자리 숫자를 입력해주세요.');
+      return;
+    }
     setLoading(true);
     try {
       const res = await adminEnable2faFirst(setupToken, otp.trim());
@@ -80,6 +88,10 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!otp.trim()) {
+      setError('인증 앱의 6자리 숫자를 입력해주세요.');
+      return;
+    }
     setLoading(true);
     try {
       const res = await adminVerifyOtp(mfaToken, otp.trim());
@@ -116,7 +128,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           )}
 
           {step === 'login' ? (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form noValidate onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-[13px] text-gray-600 mb-1.5">아이디</label>
                 <div className="relative">
@@ -158,7 +170,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               </button>
             </form>
           ) : step === 'setup' ? (
-            <form onSubmit={handleEnableFirst} className="space-y-4">
+            <form noValidate onSubmit={handleEnableFirst} className="space-y-4">
               <div className="flex items-center gap-2 text-[13px] text-gray-600">
                 <ShieldCheck className="w-4 h-4 text-[#335FFF]" />
                 2단계 인증 등록 — 최초 1회 필수
@@ -208,7 +220,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleVerifyOtp} className="space-y-4">
+            <form noValidate onSubmit={handleVerifyOtp} className="space-y-4">
               <div className="flex items-center gap-2 text-[13px] text-gray-600">
                 <ShieldCheck className="w-4 h-4 text-[#335FFF]" />
                 2단계 인증 — 인증 앱의 6자리 코드를 입력하세요.

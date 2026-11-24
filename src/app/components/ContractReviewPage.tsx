@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { askConfirm, askPrompt, showAlert } from './AppDialog';
+import { DateField } from './FormControls';
 import { Search, Eye, CheckCircle, XCircle, Clock, Download, FileText, AlertCircle, Maximize2, ChevronLeft, ChevronRight, ShieldAlert, Trash2 } from 'lucide-react';
 import { mockMembers, mockContracts, syncContracts, useAdminDataVersion } from '../data/mockData';
 import { approveContract, rejectContract, deleteContract, fetchContractFileUrl, fetchLandlordAccount, recordExport } from '../api/adminApi';
@@ -571,7 +572,7 @@ export function ContractReviewPage() {
       <div className="bg-white rounded-xl border border-gray-200/80 flex flex-col flex-1 min-h-[calc(100vh-88px)]">
         {/* 필터 */}
         <div className="px-5 py-4 bg-gray-100 border-b border-gray-200 flex flex-col md:flex-row gap-3 justify-between">
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
             {filterTabs.map((tab) => {
               const isActive = statusFilter === tab.id;
               return (
@@ -595,21 +596,9 @@ export function ContractReviewPage() {
 
           <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             <div className="flex items-center gap-1 text-[13px]">
-              <input
-                type="date"
-                value={dateFrom}
-                max={dateTo || undefined}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="px-2.5 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 transition-colors text-gray-700"
-              />
+              <DateField ariaLabel="시작일" placeholder="시작일" value={dateFrom} max={dateTo || undefined} onChange={setDateFrom} />
               <span className="text-gray-400">~</span>
-              <input
-                type="date"
-                value={dateTo}
-                min={dateFrom || undefined}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="px-2.5 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 transition-colors text-gray-700"
-              />
+              <DateField ariaLabel="종료일" placeholder="종료일" value={dateTo} min={dateFrom || undefined} onChange={setDateTo} />
               {(dateFrom || dateTo) && (
                 <button
                   onClick={() => { setDateFrom(''); setDateTo(''); }}
@@ -716,7 +705,7 @@ export function ContractReviewPage() {
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="max-w-md">
-                          <div className="text-[13px] text-gray-900 truncate" title={contract.propertyAddress}>
+                          <div className="text-[13px] text-gray-900 truncate" data-tip={contract.propertyAddress}>
                             {contract.propertyAddress}
                           </div>
                           <div className="text-[11px] text-gray-400 mt-1 flex items-center gap-2">

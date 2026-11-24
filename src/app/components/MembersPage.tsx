@@ -192,7 +192,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                     <input
                       type="checkbox"
                       aria-label="광고 문자 수신 동의 회원 전체 선택"
-                      title="광고성 정보 수신에 동의한 활성 회원만 선택됩니다"
+                      data-tip="광고성 정보 수신에 동의한 활성 회원만 선택됩니다"
                       checked={filteredMembers.some(canReceiveSms) && filteredMembers.filter(canReceiveSms).every(m => checkedCodes.includes(m.code))}
                       onChange={(e) => {
                         const codes = filteredMembers.filter(canReceiveSms).map(m => m.code);
@@ -232,7 +232,7 @@ export function MembersPage({ onViewDetail }: MembersPageProps) {
                         <input
                           type="checkbox"
                           aria-label="광고 문자 대상 선택"
-                          title={canReceiveSms(member) ? '' : '광고성 정보 수신 미동의 또는 비활성 회원'}
+                          data-tip={canReceiveSms(member) ? undefined : '광고성 정보 수신 미동의 또는 비활성 회원'}
                           disabled={!canReceiveSms(member)}
                           checked={checkedCodes.includes(member.code)}
                           onChange={() =>
