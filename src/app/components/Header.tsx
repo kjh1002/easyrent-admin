@@ -25,6 +25,7 @@ const pageLabels: Record<PageType, string> = {
   'member-detail': '회원 상세',
   'ops-status': '서버 현황',
   'admin-accounts': '관리자 계정',
+  complexes: '단지 관리',
 };
 
 // 알림 읽음 상태는 백엔드에 저장소가 없어 클라이언트(localStorage)에 보관.

@@ -9,12 +9,13 @@
  * 백엔드 엔드포인트: GET /api/v1/admin/console/bootstrap → { members, transactions, contracts }
  */
 import { useSyncExternalStore } from 'react';
-import type { Member, Transaction, Contract } from '../types';
+import type { Member, Transaction, Contract, Complex } from '../types';
 import { fetchAdminBootstrap } from '../api/adminApi';
 
 export let mockMembers: Member[] = [];
 export let mockTransactions: Transaction[] = [];
 export let mockContracts: Contract[] = [];
+export let mockComplexes: Complex[] = [];
 
 export function syncContracts(contracts: Contract[]): void {
   mockContracts = contracts;
@@ -48,6 +49,7 @@ export async function loadAdminData(): Promise<void> {
   mockMembers = data.members;
   mockTransactions = data.transactions;
   mockContracts = data.contracts;
+  mockComplexes = data.complexes ?? [];
   dataVersion += 1;
   listeners.forEach((listener) => listener());
 }

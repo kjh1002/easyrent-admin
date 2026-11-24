@@ -7,6 +7,7 @@ import { TransactionsPage } from './TransactionsPage';
 import { ContractReviewPage } from './ContractReviewPage';
 import { MemberDetailPage } from './MemberDetailPage';
 import { OpsStatusPage } from './OpsStatusPage';
+import { ComplexesPage } from './ComplexesPage';
 import { AdminAccountsPage } from './AdminAccountsPage';
 import type { PageType } from '../types';
 import { loadAdminData, useAdminDataVersion, isViewer, isSuperAdmin } from '../data/mockData';
@@ -56,7 +57,7 @@ export function AdminLayout({ adminName, onLogout }: AdminLayoutProps) {
 
   const navigate = useCallback((page: PageType, memberCode: string | null = null) => {
     // 단지 중간관리자는 계약서 검수·송금·취소 화면에 들어갈 수 없다(대시보드 카드·알림 링크 포함).
-    if (isViewer() && ['contracts', 'today-transfers', 'cancel-requests', 'ops-status'].includes(page)) return;
+    if (isViewer() && ['today-transfers', 'cancel-requests', 'ops-status', 'complexes'].includes(page)) return;
     if (page === 'admin-accounts' && !isSuperAdmin()) return;
     refreshAdminData();
     const cur = window.history.state as { page?: PageType; memberCode?: string | null } | null;
@@ -118,6 +119,7 @@ export function AdminLayout({ adminName, onLogout }: AdminLayoutProps) {
           {currentPage === 'cancel-requests' && <TransactionsPage key="cancel" cancelOnly />}
           {currentPage === 'contracts' && <ContractReviewPage />}
           {currentPage === 'ops-status' && <OpsStatusPage />}
+          {currentPage === 'complexes' && !isViewer() && <ComplexesPage />}
           {currentPage === 'admin-accounts' && isSuperAdmin() && <AdminAccountsPage />}
           {currentPage === 'member-detail' && selectedMemberCode && (
             <MemberDetailPage 

@@ -1,6 +1,6 @@
 export type ContractStatus = 'pending' | 'approved' | 'rejected';
 
-export type PageType = 'dashboard' | 'members' | 'transactions' | 'today-transfers' | 'cancel-requests' | 'contracts' | 'member-detail' | 'ops-status' | 'admin-accounts';
+export type PageType = 'dashboard' | 'members' | 'transactions' | 'today-transfers' | 'cancel-requests' | 'contracts' | 'member-detail' | 'ops-status' | 'admin-accounts' | 'complexes';
 
 /**
  * 회원 상태.
@@ -92,8 +92,15 @@ export interface Transaction {
   cpid?: string | null; // 다날 CPID (cancelRequested 건에만)
 }
 
+export interface Complex {
+  id: number;
+  name: string;
+  address?: string | null;
+}
+
 export interface Contract {
   id: string;
+  complexId?: number | null;
   memberCode: string;
   contractType: 'lease' | 'extension' | 'business';
   lessorName: string;

@@ -4,7 +4,7 @@
  * 백엔드의 AdminFigmaController 가 변환 책임을 다 가지고 있어서 여기는 단순 fetch + 타입 단언만.
  */
 import { api, ApiError } from './client';
-import type { Member, Transaction, Contract, PageType } from '../types';
+import type { Member, Transaction, Contract, Complex, PageType } from '../types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string) || '/api/v1';
 
@@ -127,6 +127,7 @@ export interface AdminBootstrapResponse {
   members: Member[];
   transactions: Transaction[];
   contracts: Contract[];
+  complexes?: Complex[];
 }
 
 export function fetchAdminBootstrap(): Promise<AdminBootstrapResponse> {
@@ -475,13 +476,20 @@ export interface AdminAccount {
   totpEnabled: boolean;
   enabled: boolean;
   lastLoginAt: string | null;
+  complexId?: number | null;
 }
 
 export const fetchAdminAccounts = () => api.get<AdminAccount[]>('/admin/accounts');
 export const fetchMyAdminId = () => api.get<{ id: number }>('/admin/auth/me').then((m) => m.id);
-export const createAdminAccount = (body: { username: string; password: string; name: string; role: AdminRole }) =>
+export const createAdminAccount = (body: { username: string; password: string; name: string; role: AdminRole; complexId?: number | null }) =>
   api.post<AdminAccount>('/admin/accounts', body);
 export const updateAdminRole = (id: number, role: AdminRole) => api.patch(`/admin/accounts/${id}/role`, { role });
 export const setAdminEnabled = (id: number, enabled: boolean) => api.patch(`/admin/accounts/${id}/enabled`, { enabled });
 export const resetAdminPassword = (id: number, newPassword: string) =>
   api.post(`/admin/accounts/${id}/reset-password`, { newPassword });
+
+export const updateAdminComplex = (id: number, complexId: number | null) => api.patch(`/admin/accounts/${id}/complex`, { complexId });
+export const createComplex = (body: { name: string; address?: string }) => api.post<Complex>('/admin/complexes', body);
+export const updateComplex = (id: number, body: { name: string; address?: string }) => api.patch<Complex>(`/admin/complexes/${id}`, body);
+export const assignContractComplex = (contractId: string, complexId: number | null) =>
+  api.patch(`/admin/contracts/${contractNumericId(contractId)}/complex`, { complexId });

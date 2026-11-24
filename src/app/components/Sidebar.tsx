@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, Users, Receipt, FileCheck, Send, Undo2, ShieldCheck, PanelLeftClose, PanelLeft } from 'lucide-react';
+import { LayoutDashboard, Users, Receipt, FileCheck, Send, Undo2, ShieldCheck, Building2, PanelLeftClose, PanelLeft } from 'lucide-react';
 import { mockTransactions, isViewer, isSuperAdmin } from '../data/mockData';
 import { isTodayTransfer, isCancelRequested } from '../types';
 import type { PageType } from './AdminLayout';
@@ -16,7 +16,7 @@ interface SidebarProps {
 
 export function Sidebar({ currentPage, onPageChange, isCollapsed, onToggleCollapse }: SidebarProps) {
   const todayCount = mockTransactions.filter(isTodayTransfer).length;
-  const VIEWER_PAGES: PageType[] = ['dashboard', 'members', 'transactions'];
+  const VIEWER_PAGES: PageType[] = ['dashboard', 'contracts', 'members', 'transactions'];
   const allItems: { id: PageType; icon: typeof Send; label: string; count?: number }[] = [
     { id: 'dashboard', icon: LayoutDashboard, label: '대시보드' },
     { id: 'contracts', icon: FileCheck, label: '계약서 검수' },
@@ -25,6 +25,7 @@ export function Sidebar({ currentPage, onPageChange, isCollapsed, onToggleCollap
     { id: 'today-transfers', icon: Send, label: '오늘 송금건', count: todayCount },
     { id: 'cancel-requests', icon: Undo2, label: '취소 요청', count: mockTransactions.filter(isCancelRequested).length },
   ];
+  if (!isViewer()) allItems.push({ id: 'complexes', icon: Building2, label: '단지 관리' });
   if (isSuperAdmin()) allItems.push({ id: 'admin-accounts', icon: ShieldCheck, label: '관리자 계정' });
   const menuItems = isViewer() ? allItems.filter((item) => VIEWER_PAGES.includes(item.id)) : allItems;
 

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { askConfirm, askPrompt, showAlert } from './AppDialog';
-import { DateField } from './FormControls';
+import { DateField, SelectBox } from './FormControls';
 import { Search, Eye, CheckCircle, XCircle, Clock, Download, FileText, AlertCircle, Maximize2, ChevronLeft, ChevronRight, ShieldAlert, Trash2 } from 'lucide-react';
-import { mockMembers, mockContracts, syncContracts, useAdminDataVersion } from '../data/mockData';
-import { approveContract, rejectContract, deleteContract, fetchContractFileUrl, fetchLandlordAccount, recordExport } from '../api/adminApi';
+import { mockMembers, mockContracts, mockComplexes, syncContracts, useAdminDataVersion, isViewer, loadAdminData } from '../data/mockData';
+import { approveContract, rejectContract, deleteContract, fetchContractFileUrl, fetchLandlordAccount, recordExport, assignContractComplex } from '../api/adminApi';
 import type { Contract, ContractStatus } from '../types';
 import * as XLSX from 'xlsx';
 import { Document, Page, pdfjs } from 'react-pdf';
@@ -263,7 +263,7 @@ function LandlordAccountField({ contractId, masked }: { contractId: string; mask
             <ShieldAlert className="w-3 h-3" />
             열람 기록됨
           </span>
-        ) : (
+        ) : isViewer() ? null : (
           <button
             type="button"
             onClick={handleReveal}
@@ -618,6 +618,7 @@ export function ContractReviewPage() {
                 className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 focus:border-gray-300 transition-colors text-[13px]"
               />
             </div>
+            {!isViewer() && (<>
             <button
               onClick={handleBulkDelete}
               disabled={checkedIds.length === 0}
@@ -633,6 +634,7 @@ export function ContractReviewPage() {
               <Download className="w-3.5 h-3.5" />
               계약서 검수 내역 다운로드
             </button>
+            </>)}
           </div>
         </div>
 
@@ -649,7 +651,8 @@ export function ContractReviewPage() {
               <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_#f3f4f6]">
                 <tr className="border-b border-gray-100">
                   <th className="pl-5 py-3 w-8">
-                    <input
+                    {!isViewer() && (
+<input
                       type="checkbox"
                       aria-label="현재 페이지 전체 선택"
                       checked={pagedContracts.length > 0 && pagedContracts.every(c => checkedIds.includes(c.id))}
@@ -663,6 +666,7 @@ export function ContractReviewPage() {
                       }}
                       className="w-4 h-4 accent-gray-900 cursor-pointer"
                     />
+)}
                   </th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider w-[160px]">제출 정보</th>
                   <th className="px-5 py-3 text-left text-[11px] text-gray-400 uppercase tracking-wider w-[130px]">회원</th>
@@ -678,13 +682,15 @@ export function ContractReviewPage() {
                   return (
                     <tr key={contract.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="pl-5 py-3.5">
-                        <input
+                        {!isViewer() && (
+<input
                           type="checkbox"
                           aria-label="계약 선택"
                           checked={checkedIds.includes(contract.id)}
                           onChange={() => toggleChecked(contract.id)}
                           className="w-4 h-4 accent-gray-900 cursor-pointer"
                         />
+)}
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         <div>
@@ -707,6 +713,11 @@ export function ContractReviewPage() {
                         <div className="max-w-md">
                           <div className="text-[13px] text-gray-900 truncate" data-tip={contract.propertyAddress}>
                             {contract.propertyAddress}
+                            {contract.complexId != null && (
+                              <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 text-[11px]">
+                                {mockComplexes.find((c) => c.id === contract.complexId)?.name ?? '단지'}
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] text-gray-400 mt-1 flex items-center gap-2">
                             <span>임대인 {contract.lessorName}</span>
@@ -830,7 +841,8 @@ export function ContractReviewPage() {
                     첨부 파일
                   </h3>
                   <div className="flex-1 flex flex-col gap-4">
-                    {docs.map(doc => (
+                    {isViewer() && <p className="text-[13px] text-gray-500">계약서 파일은 운영 관리자만 볼 수 있습니다.</p>}
+                    {(isViewer() ? [] : docs).map(doc => (
                       <DocumentPreview key={`${selectedContract.id}-${doc.type}`} contractId={selectedContract.id} doc={doc} />
                     ))}
                   </div>
@@ -863,6 +875,32 @@ export function ContractReviewPage() {
                       </div>
 
                       <DetailField label="주소" value={orDash(selectedContract.propertyAddress)} />
+
+                      <DetailField
+                        label="단지"
+                        value={
+                          isViewer() ? (
+                            mockComplexes.find((c) => c.id === selectedContract.complexId)?.name ?? '-'
+                          ) : (
+                            <SelectBox
+                              ariaLabel="단지"
+                              className="min-w-[220px]"
+                              value={String(selectedContract.complexId ?? 'none')}
+                              options={[{ value: 'none', label: '단지 없음 (개인)' }, ...mockComplexes.map((c) => ({ value: String(c.id), label: c.name }))]}
+                              onChange={async (v) => {
+                                const complexId = v === 'none' ? null : Number(v);
+                                try {
+                                  await assignContractComplex(selectedContract.id, complexId);
+                                  setSelectedContract({ ...selectedContract, complexId });
+                                  await loadAdminData();
+                                } catch (e) {
+                                  showAlert(`단지 지정에 실패했습니다.\n${e instanceof Error && e.message ? e.message : '다시 시도해주세요.'}`);
+                                }
+                              }}
+                            />
+                          )
+                        }
+                      />
 
                       <div className="grid grid-cols-2 gap-5">
                         <DetailField label="상세주소" value={orDash(selectedContract.propertyAddressDetail)} />
@@ -941,7 +979,7 @@ export function ContractReviewPage() {
             </div>
 
             {/* 모달 푸터 — 검수대기(pending) 건은 승인/반려 가능 */}
-            {selectedContract.status === 'pending' ? (
+            {isViewer() ? null : selectedContract.status === 'pending' ? (
               <div className="border-t border-gray-200 p-5 flex-shrink-0">
                 <div className="flex items-center gap-1.5 mb-3 text-[12px] text-amber-600">
                   <AlertCircle className="w-3.5 h-3.5" />

@@ -8,9 +8,11 @@ import {
   updateAdminRole,
   setAdminEnabled,
   resetAdminPassword,
+  updateAdminComplex,
   type AdminAccount,
   type AdminRole,
 } from '../api/adminApi';
+import { mockComplexes, useAdminDataVersion } from '../data/mockData';
 
 const ROLE_LABEL: Record<AdminRole, string> = {
   SUPER_ADMIN: '최고 관리자',
@@ -27,6 +29,7 @@ const btnCls =
 
 /** 관리자 계정 관리 — 최고 관리자 전용. 권한 검사는 서버가 한다. */
 export function AdminAccountsPage() {
+  useAdminDataVersion();
   const [accounts, setAccounts] = useState<AdminAccount[]>([]);
   const [myId, setMyId] = useState<number | null>(null);
   const [error, setError] = useState('');
@@ -87,6 +90,7 @@ export function AdminAccountsPage() {
               <th className="px-5 py-3 font-medium">아이디</th>
               <th className="px-5 py-3 font-medium">이름</th>
               <th className="px-5 py-3 font-medium">권한</th>
+              <th className="px-5 py-3 font-medium">담당 단지</th>
               <th className="px-5 py-3 font-medium">OTP</th>
               <th className="px-5 py-3 font-medium">상태</th>
               <th className="px-5 py-3 font-medium">마지막 로그인</th>
@@ -111,6 +115,18 @@ export function AdminAccountsPage() {
                       options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
                       onChange={(role) => run(() => updateAdminRole(a.id, role), `${a.username} 권한을 ${ROLE_LABEL[role]}(으)로 바꿨습니다.`)}
                     />
+                  </td>
+                  <td className="px-5 py-3">
+                    {a.role === 'VIEWER' ? (
+                      <SelectBox
+                        ariaLabel={`${a.username} 담당 단지`}
+                        value={String(a.complexId ?? 'none')}
+                        options={[{ value: 'none', label: '미지정 (조회 불가)' }, ...mockComplexes.map((c) => ({ value: String(c.id), label: c.name }))]}
+                        onChange={(v) => run(() => updateAdminComplex(a.id, v === 'none' ? null : Number(v)), `${a.username} 담당 단지를 바꿨습니다.`)}
+                      />
+                    ) : (
+                      <span className="text-gray-400">전체</span>
+                    )}
                   </td>
                   <td className="px-5 py-3">{a.totpEnabled ? '사용' : '미설정'}</td>
                   <td className="px-5 py-3">{a.enabled ? '사용 중' : '중지됨'}</td>
