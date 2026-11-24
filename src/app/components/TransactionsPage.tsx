@@ -5,7 +5,7 @@ import { loadAdminData, mockMembers, mockTransactions, isViewer, isSuperAdmin } 
 import { transferStatus, isTodayTransfer, isCancelRequested, type Transaction } from '../types';
 import * as XLSX from 'xlsx';
 import { TransactionDetailModal } from './TransactionDetailModal';
-import { fetchTransferSheet, exportTransactionCards } from '../api/adminApi';
+import { fetchTransferSheet, recordExport } from '../api/adminApi';
 import { ReleaseTransferDialog } from './ReleaseTransferDialog';
 import { BigsTransferRegisterModal } from './BigsTransferRegisterModal';
 
@@ -97,15 +97,14 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
     : filteredTransactions;
 
   const handleExport = async () => {
-    let cards: Record<string, { cardNumber?: string | null; approvalNumber?: string | null }>;
-    try {
-      const { rows } = await exportTransactionCards(exportTargets.map((tx) => tx.id));
-      cards = Object.fromEntries(rows.map((r) => [r.id, r]));
-    } catch (e) {
-      showAlert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
-      return;
-    }
-    const data = exportTargets.map(tx => {
+    const data: Record<string, string | number>[] = cancelOnly ? exportTargets.map((tx) => ({
+      'CPID': tx.cpid ?? '',
+      '원거래일자': tx.date.slice(0, 10),
+      'TID': tx.approvalNumber ?? '',
+      '승인번호': tx.cardApprovalNumber ?? '',
+      '원거래금액': tx.amount,
+      '취소요청금액': '전액',
+    })) : exportTargets.map(tx => {
       const member = mockMembers.find(m => m.code === tx.memberCode);
       return {
         '거래일시': tx.date,
@@ -116,16 +115,22 @@ export function TransactionsPage({ todayOnly = false, cancelOnly = false }: { to
         '송금예정일': tx.dueDate || '-',
         '금액': tx.amount.toLocaleString() + '원',
         '상태': getStatusText(transferStatus(tx)),
-        '카드번호': cards[tx.id]?.cardNumber ?? '',
-        '승인번호': cards[tx.id]?.approvalNumber ?? '',
+        '카드번호': tx.cardNumber,
+        '승인번호': tx.cardApprovalNumber ?? '',
         '메모': tx.memo || ''
       };
     });
 
+    try {
+      await recordExport('TRANSACTION_EXPORT', data);
+    } catch (e) {
+      showAlert(`엑셀 내보내기를 중단했습니다.\n${e instanceof Error && e.message ? e.message : '감사 로그를 기록하지 못했습니다.'}`);
+      return;
+    }
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '거래내역');
-    XLSX.writeFile(wb, `이지렌트_거래내역_${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, cancelOnly ? '다날 취소 요청' : '거래내역');
+    XLSX.writeFile(wb, `이지렌트_${cancelOnly ? '다날취소요청' : '거래내역'}_${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}.xlsx`);
   };
 
   const getStatusText = (status: string): string => {

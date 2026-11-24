@@ -284,12 +284,6 @@ export function revealMember(memberCode: string): Promise<Member> {
   return api.get<Member>(`/admin/console/members/${encodeURIComponent(memberCode)}/pii`);
 }
 
-export function exportTransactionCards(
-  ids: string[],
-): Promise<{ rows: { id: string; cardNumber?: string | null; approvalNumber?: string | null }[] }> {
-  return api.post('/admin/console/export/transactions', { ids });
-}
-
 export function exportMembers(): Promise<{ members: Member[] }> {
   return api.get<{ members: Member[] }>('/admin/console/export/members');
 }
