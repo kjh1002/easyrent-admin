@@ -69,7 +69,7 @@ export function AppDialogHost() {
         <div className={`w-12 h-12 ${iconBox} rounded-full flex items-center justify-center`}>
           <Icon className={`w-6 h-6 ${iconColor}`} />
         </div>
-        <p className="w-full text-center text-[15px] leading-relaxed text-gray-800 whitespace-pre-line break-keep">{current.message}</p>
+        <p className="w-full text-center text-[15px] leading-relaxed text-gray-800 whitespace-pre-line break-keep [text-wrap:balance]">{current.message.replace(/ (\(예:)/, '\n$1')}</p>
         {current.kind === 'prompt' && (
           <input
             autoFocus
